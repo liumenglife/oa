@@ -25,9 +25,9 @@ pnpm build
 
 - `app`：Next.js 应用容器。
 - `supabase-db`：后续 Supabase 本地数据库占位。
-- `supabase-kong`：后续 Supabase API 网关占位。
+- `supabase-kong`：后续 Supabase API 网关占位，当前没有挂载 Kong 声明式配置，不能作为可用的 Supabase endpoint。
 
-这些服务只作为后续迁移、鉴权和存储任务的扩展基线，不代表完整 Supabase 本地栈已经接入。
+这些服务只作为后续迁移、鉴权和存储任务的扩展基线，不代表完整 Supabase 本地栈已经接入。后续需要 Supabase Auth、Storage、REST API 或 Realtime 时，应替换为正式的 Supabase local stack 编排。
 
 ## 环境变量
 
