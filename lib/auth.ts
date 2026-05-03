@@ -12,10 +12,13 @@ export type AppSession = {
 
 const demoRoles = new Set<Role>(["employee", "manager", "admin"]);
 
-export async function getSession(): Promise<AppSession> {
+export function roleFromDemoCookie(value: string | undefined): Role | null {
+  return demoRoles.has(value as Role) ? (value as Role) : null;
+}
+
+export async function getDemoSession(): Promise<AppSession> {
   const cookieStore = await cookies();
-  const roleCookie = cookieStore.get("oa_demo_role")?.value;
-  const role = demoRoles.has(roleCookie as Role) ? (roleCookie as Role) : null;
+  const role = roleFromDemoCookie(cookieStore.get("oa_demo_role")?.value);
 
   if (!role) {
     return { user: null };
@@ -29,9 +32,4 @@ export async function getSession(): Promise<AppSession> {
       role,
     },
   };
-}
-
-export async function getCurrentRole(): Promise<Role> {
-  const session = await getSession();
-  return session.user?.role ?? "employee";
 }

@@ -5,7 +5,7 @@ export default function LoginPage() {
         <p className="eyebrow">Supabase Auth Reserved</p>
         <h1 id="login-title">登录 OA MVP</h1>
         <p className="intro">
-          这里预留 Supabase Auth 登录入口。当前 Task 仅提供表单骨架，不声明真实登录流程已经完成。
+          这里预留 Supabase Auth 登录入口。当前 Task 3 仅提供 demo-only 表单骨架，不声明真实登录流程已经完成。
         </p>
         <form className="login-form">
           <label>

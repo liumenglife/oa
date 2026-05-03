@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
-import { getCurrentRole } from "@/lib/auth";
+import { getDemoSession } from "@/lib/auth";
 
 const summaryCards = [
   { label: "待办事项", value: "2", note: "部门主管审批与行政终审入口" },
@@ -8,7 +9,24 @@ const summaryCards = [
 ];
 
 export default async function WorkbenchPage() {
-  const role = await getCurrentRole();
+  const session = await getDemoSession();
+
+  if (!session.user) {
+    return (
+      <main className="auth-shell">
+        <section className="login-card" aria-labelledby="auth-required-title">
+          <p className="eyebrow">Authentication Required</p>
+          <h1 id="auth-required-title">请先登录</h1>
+          <p className="intro">当前没有有效会话，工作台不会默认按员工身份开放菜单。</p>
+          <div className="hero-actions">
+            <Link href="/login">前往登录页</Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  const { role } = session.user;
 
   return (
     <main className="app-shell">
