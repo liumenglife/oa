@@ -1,0 +1,8 @@
+.DS_Store
+.superpowers/
+.gstack/
+.worktrees/
+node_modules/
+.next/
+.env
+.env.local
