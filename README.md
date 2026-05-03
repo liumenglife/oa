@@ -26,18 +26,19 @@ Supabase 本地栈由项目内 `supabase` CLI 管理，不依赖全局安装。�
 ```bash
 pnpm install
 pnpm exec supabase --version
-pnpm supabase:start
+pnpm supabase:start:db
 pnpm db:reset
 ```
 
 常用命令：
 
-- `pnpm supabase:start`：启动 Supabase local stack。
+- `pnpm supabase:start:db`：启动 Task 2 数据库基线，只保留本地 Postgres，排除当前任务不需要的 API、Auth、Realtime、Storage、Studio 和日志分析服务。
+- `pnpm supabase:start`：启动完整 Supabase local stack，供后续登录、附件、接口和浏览器联调任务使用。
 - `pnpm supabase:start:ignore-health`：当本机个别非数据库服务健康检查异常时，保留已启动的本地栈用于排查。
 - `pnpm db:reset`：重跑 `supabase/migrations` 并加载 `supabase/seed.sql`。
 - `pnpm supabase:stop`：停止本地 Supabase 服务。
 
-默认本地 Supabase API 地址为 `http://127.0.0.1:54321`，数据库端口为 `54322`。当前任务只验证数据库 schema、RLS 和 seed，`supabase/config.toml` 暂不启动 Storage 服务；后续实现附件上传下载时再开启 Storage 并单独验证。
+默认本地数据库端口为 `54322`。`supabase/config.toml` 保留 Storage 配置，避免与后续附件上传下载目标冲突；但 Task 2 的数据库基线启动脚本会排除 Storage 服务，后续实现附件能力时再运行完整栈验证 Storage。
 
 ## Docker Compose
 

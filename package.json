@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "supabase:start": "supabase start",
+    "supabase:start:db": "supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
     "supabase:start:ignore-health": "supabase start --ignore-health-check",
     "supabase:stop": "supabase stop",
     "db:reset": "supabase db reset"
