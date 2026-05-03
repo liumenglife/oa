@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const milestones = [
   "起草通用公文",
   "提交部门主管审批",
@@ -14,6 +16,10 @@ export default function Home() {
         <p className="intro">
           当前骨架聚焦企业 OA 的最小可运行方向：围绕“起草、提交、两级审批、结果追踪”建立后续功能扩展的运行基线。
         </p>
+        <div className="hero-actions">
+          <Link href="/workbench">进入工作台</Link>
+          <Link href="/login">登录入口</Link>
+        </div>
       </section>
 
       <section className="panel" aria-labelledby="flow-title">
