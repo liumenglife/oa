@@ -1,12 +1,15 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { getDemoSession } from "@/lib/auth";
+import { demoNotifications, formatNotification } from "@/lib/notifications";
+import { visibleWorkbenchItems, workbenchCounts } from "@/lib/workbench";
 
-const summaryCards = [
-  { label: "待办事项", value: "2", note: "部门主管审批与行政终审入口" },
-  { label: "我发起的", value: "4", note: "草稿、审批中与已完成公文追踪" },
-  { label: "消息通知", value: "3", note: "审批结果与流程状态变更提醒" },
-];
+const countLinks = [
+  { key: "todo", label: "待办事项", href: "/tasks/todo" },
+  { key: "done", label: "已办事项", href: "/tasks/done" },
+  { key: "mine", label: "我发起的", href: "/documents/mine" },
+  { key: "drafts", label: "草稿箱", href: "/documents/drafts" },
+] as const;
 
 export default async function WorkbenchPage() {
   const session = await getDemoSession();
@@ -17,7 +20,7 @@ export default async function WorkbenchPage() {
         <section className="login-card" aria-labelledby="auth-required-title">
           <p className="eyebrow">Authentication Required</p>
           <h1 id="auth-required-title">请先登录</h1>
-          <p className="intro">当前没有有效会话，工作台不会默认按员工身份开放菜单。</p>
+          <p className="intro">当前没有有效会话，工作台不会默认按员工身份开放业务列表。</p>
           <div className="hero-actions">
             <Link href="/login">前往登录页</Link>
           </div>
@@ -26,26 +29,44 @@ export default async function WorkbenchPage() {
     );
   }
 
-  const { role } = session.user;
+  const items = visibleWorkbenchItems(session.user);
+  const counts = workbenchCounts(items);
+  const notices = demoNotifications.filter((notice) => notice.recipientId === session.user?.id);
 
   return (
     <main className="app-shell">
-      <Sidebar role={role} />
-      <section className="workbench" aria-labelledby="workbench-title">
+      <Sidebar role={session.user.role} />
+      <section className="workbench document-page" aria-labelledby="workbench-title">
         <p className="eyebrow">Role-aware Workbench</p>
         <h1 id="workbench-title">工作台</h1>
         <p className="intro">
-          当前以 {role} 角色展示可访问菜单。后续任务会接入真实公文数据、待办聚合和通知列表。
+          当前使用本地 demo 数据展示 {session.user.name} 可见的待办、已办、我发起和草稿统计，不代表真实数据库查询已完成。
         </p>
-        <div className="summary-grid">
-          {summaryCards.map((card) => (
-            <article className="summary-card" key={card.label}>
+        <div className="summary-grid four-up">
+          {countLinks.map((card) => (
+            <Link className="summary-card summary-link" href={card.href} key={card.key}>
               <span>{card.label}</span>
-              <strong>{card.value}</strong>
-              <p>{card.note}</p>
-            </article>
+              <strong>{counts[card.key]}</strong>
+              <p>查看当前角色可访问的本地模拟数据</p>
+            </Link>
           ))}
         </div>
+        <section className="list-panel" aria-labelledby="notice-title">
+          <h2 id="notice-title">站内通知</h2>
+          {notices.length === 0 ? (
+            <p className="empty-state">暂无面向当前 demo 用户的站内通知。</p>
+          ) : (
+            <ul className="item-list">
+              {notices.map((notice) => (
+                <li key={notice.id}>
+                  <strong>{formatNotification(notice)}</strong>
+                  <span>{notice.body}</span>
+                  <small>{notice.createdAt}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </section>
     </main>
   );

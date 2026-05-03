@@ -296,6 +296,8 @@ h2 {
 .attachment-placeholder,
 .approval-panel,
 .history-list article,
+.list-panel,
+.item-list li,
 .document-meta div,
 .document-body {
   border: 1px solid var(--line);
@@ -380,6 +382,43 @@ h2 {
   gap: 0.35rem;
 }
 
+.summary-link {
+  color: inherit;
+  display: block;
+  text-decoration: none;
+}
+
+.four-up {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.list-panel {
+  display: grid;
+  gap: 1rem;
+}
+
+.item-list {
+  display: grid;
+  gap: 0.875rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item-list li {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.item-list .text-action {
+  justify-self: start;
+}
+
+.empty-state {
+  color: var(--muted);
+  margin: 0;
+}
+
 .history-list span,
 .history-list small {
   color: var(--muted);
@@ -393,6 +432,7 @@ h2 {
   .panel,
   .app-shell,
   .summary-grid,
+  .four-up,
   .document-meta,
   .approval-layout {
     grid-template-columns: 1fr;
