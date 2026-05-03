@@ -4,6 +4,7 @@
 .worktrees/
 node_modules/
 .next/
+tsconfig.tsbuildinfo
 .env
 .env.local
 supabase/.branches/
