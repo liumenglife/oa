@@ -40,6 +40,8 @@ pnpm db:reset
 
 默认本地数据库端口为 `54322`。`supabase/config.toml` 保留 Storage 配置，避免与后续附件上传下载目标冲突；但 Task 2 的数据库基线启动脚本会排除 Storage 服务，后续实现附件能力时再运行完整栈验证 Storage。
 
+当前 `supabase/config.toml` 允许本地注册以便开发期验证。后续 Auth/RBAC 任务必须复核注册策略，明确生产环境是否关闭公开注册或改为管理员邀请。
+
 ## Docker Compose
 
 `docker-compose.yml` 只用于运行 Next.js 应用容器，不承载 Supabase 数据库、Auth、Storage、REST API 或 Realtime。完整 Supabase local stack 必须通过 `pnpm supabase:start` 启动。

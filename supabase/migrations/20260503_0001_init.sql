@@ -205,6 +205,36 @@ as $$
     )
 $$;
 
+create or replace function public.prevent_assignee_task_identity_changes()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if public.current_user_is_admin() then
+    return new;
+  end if;
+
+  if old.assignee_id = public.current_profile_id()
+    and old.task_status = 'pending'
+    and (
+      new.document_id is distinct from old.document_id
+      or new.assignee_id is distinct from old.assignee_id
+      or new.step_key is distinct from old.step_key
+    ) then
+    raise exception 'approval task identity fields cannot be changed by assignee';
+  end if;
+
+  return new;
+end
+$$;
+
+create trigger prevent_assignee_task_identity_changes
+  before update on public.approval_tasks
+  for each row
+  execute function public.prevent_assignee_task_identity_changes();
+
 alter table public.departments enable row level security;
 alter table public.profiles enable row level security;
 alter table public.roles enable row level security;
@@ -314,7 +344,10 @@ create policy "owners update drafts and admins update documents"
   )
   with check (
     public.current_user_is_admin()
-    or creator_id = public.current_profile_id()
+    or (
+      creator_id = public.current_profile_id()
+      and status in ('draft', 'rejected', 'withdrawn')
+    )
   );
 
 create policy "assignees and admins read approval tasks"
@@ -340,7 +373,12 @@ create policy "assignees update pending tasks"
   )
   with check (
     public.current_user_is_admin()
-    or assignee_id = public.current_profile_id()
+    or (
+      assignee_id = public.current_profile_id()
+      and task_status in ('approved', 'rejected')
+      and decision = task_status
+      and acted_at is not null
+    )
   );
 
 create policy "document participants read attachments"
@@ -348,7 +386,7 @@ create policy "document participants read attachments"
   to authenticated
   using (public.current_user_can_access_document(document_id));
 
-create policy "document owners add attachments"
+create policy "document participants add attachments"
   on public.attachments for insert
   to authenticated
   with check (
