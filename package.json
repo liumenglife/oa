@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "start": "next start",
     "supabase:start": "supabase start",
     "supabase:start:db": "supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
@@ -24,6 +25,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@types/node": "^22.15.3",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.1.3",
