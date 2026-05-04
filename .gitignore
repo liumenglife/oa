@@ -1,0 +1,14 @@
+.DS_Store
+.superpowers/
+.gstack/
+.worktrees/
+node_modules/
+.next/
+.pnpm-store/
+tsconfig.tsbuildinfo
+.env
+.env.local
+supabase/.branches/
+supabase/.temp/
+test-results/
+playwright-report/
