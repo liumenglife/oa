@@ -27,3 +27,10 @@
 - **完成状态**: 规格 QA 通过，代码质量 QA 修复后通过；已按用户要求在 Task 全绿后完成自动 commit。
 - **验证证据摘要**: migration `supabase/migrations/20260510_0008_attachment_storage.sql` 已应用到常驻 Supabase；Storage bucket `oa-attachments` 已确认私有、10MB、MIME 白名单；真实 Storage 验证员工 token 上传 `text/plain` 附件对象成功，写入 `attachments` 记录成功，生成 signed URL 成功，下载 signed URL 返回原内容 `Task 11 attachment verification`；`pnpm run typecheck` 通过；`pnpm test` 通过 28 个测试文件 / 154 个测试。
 - **归档说明**: 本条仅为 Task 11 收口快照；当前批次仍在 `current.md` 中继续推进 Task 12-13，未迁移整个批次。
+
+### Task 12 收口快照
+- [✓] Task 12: 实现站内通知和基础审计事件的持久化验收。
+- **commit**: `ebb7180 feat: persist notifications and audit events`
+- **完成状态**: 规格 QA 通过，代码质量 QA 修复后通过；已按用户要求在 Task 全绿后完成自动 commit。
+- **验证证据摘要**: migration `supabase/migrations/20260511_0009_notification_audit_events.sql` 已应用到常驻 Supabase；`pnpm run typecheck` 通过；`pnpm test` 通过 31 个测试文件 / 170 个测试；真实 DB 验证提交后写 `document.draft_saved`、`document.submitted` 审计和“部门主管审批待办”通知，部门主管通过后写 `approval.department_approved` 审计和“行政终审待办”通知，管理员终审通过后写 `approval.final_approved` 审计和“公文已通过”通知。
+- **归档说明**: 本条仅为 Task 12 收口快照；当前批次仍在 `current.md` 中继续推进 Task 13，未迁移整个批次。

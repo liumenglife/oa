@@ -35,8 +35,8 @@
 - [✓] Task 9: 实现公文草稿保存、提交与审批前撤回的持久化闭环。
 - [✓] Task 10: 实现两级审批通过、驳回到起草与权限校验的持久化闭环。
 - [✓] Task 11: 实现附件上传与下载。
-- [•] Task 12: 实现站内通知和基础审计事件的持久化验收。
-- [ ] Task 13: 完成第 1 批规格级端到端验收与 QA 复审。
+- [✓] Task 12: 实现站内通知和基础审计事件的持久化验收。
+- [•] Task 13: 完成第 1 批规格级端到端验收与 QA 复审。
 
 ## 6. 子 Agent 执行协议
 - 遇到可以独立完成的编码任务，优先采用 Subagent-Driven Development。
@@ -54,7 +54,7 @@
 - `[•]` 代表正在执行
 
 ## 9. 当前正在做
-- 正在推进 Task 12 站内通知和基础审计事件的持久化验收。
+- 正在推进 Task 13 第 1 批规格级端到端验收与 QA 复审。
 
 ## 10. 已完成里程碑
 - [✓] 已初始化 `docs/planning/current.md`、`docs/planning/history.md`、`docs/planning/decisions.md`。
@@ -88,7 +88,8 @@
 - [✓] Task 9 已完成公文草稿保存、提交与审批前撤回持久化闭环；已提交 commit `e12b809 feat: persist auth admin and document draft flow`；规格 QA 和代码质量 QA 通过；migration `supabase/migrations/20260505_0003_document_persistence_rpcs.sql` 已应用；数据库确认 RPC `save_document_draft`、`submit_document_draft`、`withdraw_submitted_document` 存在；`pnpm run typecheck` 通过，`pnpm test` 通过 23 个测试文件 / 112 个测试；gstack + DB 验证保存草稿为 `draft`、提交为 `in_department_review` 且生成 `pending department_review` task、撤回为 `withdrawn` 且 task `withdrawn`。
 - [✓] Task 10 已完成两级审批通过、驳回到起草与权限校验的持久化闭环；已提交 commit `d62230f feat: persist document approval workflow`；规格 QA 通过，代码质量 QA 多轮修复后通过；migration `supabase/migrations/20260506_0004_approval_workflow_rpcs.sql`、`supabase/migrations/20260507_0005_document_template_key_fix.sql`、`supabase/migrations/20260508_0006_document_template_key_data_fix.sql`、`supabase/migrations/20260509_0007_approval_task_trigger_fix.sql` 已应用到常驻 Supabase；数据库确认 RPC `approve_document_task(uuid, uuid)` 和 `reject_document_task(uuid, uuid, text)` 存在；主会话真实 API/DB 验证员工提交后进入 `in_department_review` 并生成部门审批 `pending` task，部门主管通过后进入 `in_final_review` 并生成 admin `final_review` pending task，管理员终审通过后文档为 `approved` 且 `current_task_id` 清空，部门主管驳回后文档回 `draft` 且 task 为 `rejected`；`pnpm run typecheck` 通过，`pnpm test` 通过 27 个测试文件 / 137 个测试。
 - [✓] Task 11 已完成附件上传与下载；已提交 commit `9008652 feat: add document attachment storage`；规格 QA 通过，代码质量 QA 修复后通过；migration `supabase/migrations/20260510_0008_attachment_storage.sql` 已应用到常驻 Supabase；Storage bucket `oa-attachments` 已确认私有、10MB、MIME 白名单；真实 Storage 验证员工 token 上传 `text/plain` 附件对象成功，写入 `attachments` 记录成功，生成 signed URL 成功，下载 signed URL 返回原内容 `Task 11 attachment verification`；`pnpm run typecheck` 通过，`pnpm test` 通过 28 个测试文件 / 154 个测试。
-- [ ] 第 1 批尚未完成通知审计持久化和规格级验收。
+- [✓] Task 12 已完成站内通知和基础审计事件的持久化验收；已提交 commit `ebb7180 feat: persist notifications and audit events`；规格 QA 通过，代码质量 QA 修复后通过；migration `supabase/migrations/20260511_0009_notification_audit_events.sql` 已应用到常驻 Supabase；真实 DB 验证提交后写 `document.draft_saved`、`document.submitted` 审计和“部门主管审批待办”通知，部门主管通过后写 `approval.department_approved` 审计和“行政终审待办”通知，管理员终审通过后写 `approval.final_approved` 审计和“公文已通过”通知；`pnpm run typecheck` 通过，`pnpm test` 通过 31 个测试文件 / 170 个测试。
+- [ ] 第 1 批尚未完成规格级端到端验收与 QA 复审。
 
 ## 11. 当前阻塞
 - 无。
@@ -97,10 +98,10 @@
 - 无。
 
 ## 12.1 后续风险
-- Task 12 通知审计持久化需复用常驻 Supabase 真实数据验收通知与审计记录生成、查询和权限边界；当前不构成阻塞。
+- Task 13 规格级端到端验收与 QA 复审需复用常驻 Supabase 真实数据和 gstack 验证第 1 批完整闭环；当前不构成阻塞。
 
 ## 13. 下一步唯一动作
-- 暂停创建 PR，下一步唯一动作是推进 Task 12 站内通知和基础审计事件的持久化验收；PR 继续暂停，直到 Task 7-13 全部完成或用户明确要求。
+- 暂停创建 PR，下一步唯一动作是推进 Task 13 第 1 批规格级端到端验收与 QA 复审；PR 继续暂停，直到 Task 7-13 全部完成或用户明确要求。
 
 ## 14. 恢复提示
 - Session 恢复时，请检查此文件的状态，并沿着“当前阶段”与“下一步唯一动作”继续推进。

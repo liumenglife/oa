@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   addDepartment,
+  createAdminManagedUser,
   getAdminDashboardData,
   updateProfileDepartment,
   updateProfileRole,
@@ -80,6 +81,74 @@ describe("getAdminDashboardData", () => {
 });
 
 describe("admin mutations", () => {
+  it("returns an explicit error when creating a managed user without service role client", async () => {
+    const result = await createAdminManagedUser(null, createClient({}), {
+      email: "new.user@example.com",
+      name: "新用户",
+      password: "password123",
+      departmentId: "dept-1",
+      roleId: "role-1",
+    });
+
+    expect(result).toEqual({ ok: false, error: "缺少 Supabase service role key，无法创建真实登录账号" });
+  });
+
+  it("creates a real auth user, profile and role assignment", async () => {
+    const adminAuthClient = {
+      auth: {
+        admin: {
+          createUser: vi.fn(async () => ({ data: { user: { id: "auth-user-1" } }, error: null })),
+          deleteUser: vi.fn(async () => ({ data: null, error: null })),
+        },
+      },
+    };
+    const profiles = createQuery({ id: "auth-user-1" });
+    const rpcClient = createRpcClient({});
+    rpcClient.from = vi.fn((table: string) => ({ profiles })[table]);
+
+    const result = await createAdminManagedUser(adminAuthClient, rpcClient, {
+      email: " new.user@example.com ",
+      name: " 新用户 ",
+      password: " password123 ",
+      departmentId: "dept-1",
+      roleId: "role-1",
+    });
+
+    expect(adminAuthClient.auth.admin.createUser).toHaveBeenCalledWith({
+      email: "new.user@example.com",
+      password: "password123",
+      email_confirm: true,
+      user_metadata: { name: "新用户" },
+    });
+    expect(profiles.insert).toHaveBeenCalledWith({ id: "auth-user-1", user_id: "auth-user-1", email: "new.user@example.com", name: "新用户", department_id: "dept-1", status: "active" });
+    expect(rpcClient.rpc).toHaveBeenCalledWith("admin_update_user_assignment", { profile_id: "auth-user-1", department_id: "dept-1", role_id: "role-1" });
+    expect(adminAuthClient.auth.admin.deleteUser).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, profileId: "auth-user-1" });
+  });
+
+  it("deletes the auth user when profile creation fails", async () => {
+    const adminAuthClient = {
+      auth: {
+        admin: {
+          createUser: vi.fn(async () => ({ data: { user: { id: "auth-user-1" } }, error: null })),
+          deleteUser: vi.fn(async () => ({ data: null, error: null })),
+        },
+      },
+    };
+    const profiles = createQuery(null, new Error("profile insert failed"));
+
+    const result = await createAdminManagedUser(adminAuthClient, createClient({ profiles }), {
+      email: "new.user@example.com",
+      name: "新用户",
+      password: "password123",
+      departmentId: null,
+      roleId: "role-1",
+    });
+
+    expect(adminAuthClient.auth.admin.deleteUser).toHaveBeenCalledWith("auth-user-1");
+    expect(result).toEqual({ ok: false, error: "profile insert failed" });
+  });
+
   it("inserts a department with trimmed input", async () => {
     const departments = createQuery({ id: "dept-2", name: "财务部", parent_id: "dept-1", manager_id: null });
 

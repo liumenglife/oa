@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth";
-import { addDepartment, updateRolePermissions, updateUserAssignment, type AdminMutationResult } from "@/lib/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { addDepartment, createAdminManagedUser, updateRolePermissions, updateUserAssignment, type AdminMutationResult } from "@/lib/admin";
+import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 function formValue(formData: FormData, key: string) {
   const value = formData.get(key);
@@ -63,6 +63,34 @@ export async function updateUserAssignmentAction(formData: FormData): Promise<Ad
 
   revalidatePath("/admin/users");
   return assignmentResult;
+}
+
+export async function createManagedUserAction(formData: FormData): Promise<AdminMutationResult> {
+  const denied = await requireAdmin();
+  if (denied) {
+    return denied;
+  }
+
+  const email = formValue(formData, "email");
+  const name = formValue(formData, "name");
+  const password = formValue(formData, "password");
+  const departmentId = formValue(formData, "departmentId");
+  const roleId = formValue(formData, "roleId");
+  if (!email || !name || !password || !roleId) {
+    return { ok: false, error: "姓名、邮箱、初始密码和角色不能为空" };
+  }
+
+  const result = await createAdminManagedUser(createSupabaseServiceRoleClient(), await createSupabaseServerClient(), {
+    email,
+    name,
+    password,
+    departmentId: departmentId || null,
+    roleId,
+  });
+  if (result.ok) {
+    revalidatePath("/admin/users");
+  }
+  return result;
 }
 
 export async function updateRolePermissionsAction(formData: FormData): Promise<AdminMutationResult> {

@@ -11,9 +11,9 @@ const smokePages = [
   { path: "/login", texts: ["登录 OA MVP"] },
 ];
 export const authSmokePages = [
-  { path: "/documents/new", texts: ["登录 OA MVP"] },
-  { path: "/documents/doc-001", texts: ["登录 OA MVP"] },
-  { path: "/documents/doc-001/approve", texts: ["登录 OA MVP"] },
+  { path: "/documents/new", texts: ["登录 OA MVP"], unauthenticated: true },
+  { path: "/documents/mine", texts: ["请先登录", "前往登录页"], unauthenticated: true },
+  { path: "/tasks/todo", texts: ["请先登录", "前往登录页"], unauthenticated: true },
 ];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -33,7 +33,11 @@ export async function runGstackE2E({
     return 1;
   }
 
-  function run(args) {
+  function commandOutput(error) {
+    return [error.stdout, error.stderr].filter(Boolean).join("\n").trim() || error.message;
+  }
+
+  function run(args, { silent = false } = {}) {
     try {
       return exec(browse, args, {
         encoding: "utf8",
@@ -41,8 +45,9 @@ export async function runGstackE2E({
         timeout: commandTimeout,
       });
     } catch (error) {
-      const output = [error.stdout, error.stderr].filter(Boolean).join("\n").trim();
-      consoleError(output || error.message);
+      if (!silent) {
+        consoleError(commandOutput(error));
+      }
       throw error;
     }
   }
@@ -69,24 +74,79 @@ export async function runGstackE2E({
     return false;
   }
 
-  async function waitForText(expectedText) {
+  async function waitForText(expectedText, currentUrl) {
     const deadline = Date.now() + 30_000;
+    let lastError;
 
     while (Date.now() < deadline) {
-      const text = run(["text"]);
-      if (text.includes(expectedText)) {
-        return true;
+      try {
+        const snapshot = run(["snapshot"], { silent: true });
+        const text = run(["text"], { silent: true });
+        if (`${snapshot}\n${text}`.includes(expectedText)) {
+          return true;
+        }
+      } catch (error) {
+        lastError = error;
+        if (currentUrl) {
+          try {
+            run(["goto", currentUrl], { silent: true });
+          } catch (gotoError) {
+            lastError = gotoError;
+          }
+        }
       }
 
       await wait(500);
     }
 
+    if (lastError) {
+      consoleError(`gstack E2E 页面读取在重试后仍失败：${commandOutput(lastError)}`);
+    }
     consoleError(`gstack E2E 未找到页面关键文字：${expectedText}`);
+    return false;
+  }
+
+  async function verifyUnauthenticatedPage(page) {
+    if (!page.unauthenticated) {
+      return true;
+    }
+
+    const response = await fetchUrl(pageUrl(page.path), { cache: "no-store", redirect: "manual" });
+    const location = response.headers?.get?.("location") ?? "";
+    if ([301, 302, 303, 307, 308].includes(response.status) && location.includes("/login")) {
+      return true;
+    }
+
+    const body = typeof response.text === "function" ? await response.text() : "";
+    if (page.texts.every((text) => body.includes(text))) {
+      return true;
+    }
+
+    consoleError(`未登录 HTTP 验证未命中保护页：${page.path}`);
     return false;
   }
 
   function pageUrl(path) {
     return new URL(path, url).toString();
+  }
+
+  function hasUnauthenticatedPages() {
+    return pages.some((page) => page.unauthenticated);
+  }
+
+  async function clearBrowserAuthSession() {
+    if (!hasUnauthenticatedPages()) {
+      return;
+    }
+
+    try {
+      run(["goto", pageUrl("/workbench")], { silent: true });
+      run(["js", "localStorage.clear(); sessionStorage.clear();"], { silent: true });
+      run(["js", "document.querySelector('form.logout-form')?.requestSubmit()"], { silent: true });
+      await wait(500);
+    } catch {
+      // 无残留登录态时退出表单不存在，继续使用 HTTP 无 cookie 断言兜底。
+    }
   }
 
   function checkConsoleErrors() {
@@ -104,12 +164,17 @@ export async function runGstackE2E({
       return 1;
     }
 
+    await clearBrowserAuthSession();
+
     for (const page of pages) {
+      if (!(await verifyUnauthenticatedPage(page))) {
+        return 1;
+      }
+      const currentUrl = pageUrl(page.path);
       run(["console", "--clear"]);
-      run(["goto", pageUrl(page.path)]);
-      run(["wait", "--load"]);
+      run(["goto", currentUrl]);
       for (const text of page.texts) {
-        if (!(await waitForText(text))) {
+        if (!(await waitForText(text, currentUrl))) {
           return 1;
         }
       }

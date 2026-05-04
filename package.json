@@ -6,10 +6,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "lint": "node scripts/lint.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "node scripts/gstack-e2e.mjs",
     "test:e2e:auth": "node scripts/gstack-e2e-auth.mjs",
+    "test:e2e:batch1": "node scripts/batch1-e2e.mjs",
     "start": "next start",
     "supabase:start": "supabase start",
     "supabase:start:db": "supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",

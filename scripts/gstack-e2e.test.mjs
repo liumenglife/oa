@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { runGstackE2E } from "./gstack-e2e.mjs";
+import { authSmokePages, runGstackE2E } from "./gstack-e2e.mjs";
 import packageJson from "../package.json" with { type: "json" };
 
 const commandOptions = { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 15_000 };
@@ -7,6 +7,8 @@ const visibleCoreText = [
   "通用公文闭环工作台",
   "进入工作台",
   "登录 OA MVP",
+  "请先登录",
+  "前往登录页",
 ].join(" ");
 
 describe("runGstackE2E", () => {
@@ -154,7 +156,7 @@ describe("runGstackE2E", () => {
     expect(commands).toContain("goto http://localhost:3000/documents/doc-001");
   });
 
-  it("waits for page load after each navigation before reading text", async () => {
+  it("does not depend on a single load event after navigation", async () => {
     const execFileSync = vi.fn((_, args) => {
       if (args[0] === "text") {
         return visibleCoreText;
@@ -174,11 +176,41 @@ describe("runGstackE2E", () => {
     ).resolves.toBe(0);
 
     const commands = execFileSync.mock.calls.map((call) => call[1].join(" "));
-    for (const [index, command] of commands.entries()) {
-      if (command.startsWith("goto ")) {
-        expect(commands[index + 1]).toBe("wait --load");
+    expect(commands).not.toContain("wait --load");
+  });
+
+  it("polls snapshot and text until page content is visible after navigation", async () => {
+    const execFileSync = vi.fn((_, args) => {
+      if (args[0] === "snapshot") {
+        return execFileSync.mock.calls.filter((call) => call[1][0] === "snapshot").length === 1
+          ? "登录入口"
+          : visibleCoreText;
       }
-    }
+      if (args[0] === "text") {
+        return execFileSync.mock.calls.filter((call) => call[1][0] === "text").length === 1
+          ? "登录入口"
+          : visibleCoreText;
+      }
+      if (args[0] === "console") {
+        return "";
+      }
+
+      return "";
+    });
+
+    await expect(
+      runGstackE2E({
+        browse: "/tmp/fake-browse",
+        existsSync: () => true,
+        execFileSync,
+        fetch: vi.fn().mockResolvedValue({ ok: true }),
+        sleep: () => Promise.resolve(),
+      }),
+    ).resolves.toBe(0);
+
+    const commands = execFileSync.mock.calls.map((call) => call[1].join(" "));
+    expect(commands).toContain("snapshot");
+    expect(commands.filter((command) => command === "text").length).toBeGreaterThan(1);
   });
 
   it("accepts gstack's no console errors message", async () => {
@@ -330,6 +362,147 @@ describe("runGstackE2E", () => {
       }),
     ).resolves.toBe(0);
     expect(execFileSync.mock.calls.filter((call) => call[1][0] === "text").length).toBeGreaterThan(1);
+  });
+
+  it("retries transient snapshot and text navigation errors before reading visible content", async () => {
+    const execFileSync = vi.fn((_, args) => {
+      if (args[0] === "snapshot" || args[0] === "text") {
+        const reads = execFileSync.mock.calls.filter((call) => ["snapshot", "text"].includes(call[1][0])).length;
+        if (reads <= 2) {
+          throw new Error("Execution context was destroyed, most likely because of a navigation");
+        }
+        return visibleCoreText;
+      }
+      if (args[0] === "console") {
+        return "";
+      }
+
+      return "";
+    });
+    const consoleError = vi.fn();
+
+    await expect(
+      runGstackE2E({
+        browse: "/tmp/fake-browse",
+        existsSync: () => true,
+        execFileSync,
+        consoleError,
+        fetch: vi.fn().mockResolvedValue({ ok: true }),
+        sleep: () => Promise.resolve(),
+      }),
+    ).resolves.toBe(0);
+    expect(consoleError).not.toHaveBeenCalledWith(expect.stringContaining("Execution context was destroyed"));
+    expect(execFileSync.mock.calls.filter((call) => call[1][0] === "text").length).toBeGreaterThan(1);
+  });
+
+  it("auth smoke verifies protected pages with unauthenticated HTTP before browser assertions", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValue({ status: 307, headers: { get: () => "/login" }, text: () => Promise.resolve("") });
+    const execFileSync = vi.fn((_, args) => {
+      if (args[0] === "text") {
+        return visibleCoreText;
+      }
+      if (args[0] === "console") {
+        return "";
+      }
+
+      return "";
+    });
+
+    await expect(
+      runGstackE2E({
+        browse: "/tmp/fake-browse",
+        existsSync: () => true,
+        execFileSync,
+        fetch,
+        pages: authSmokePages,
+        sleep: () => Promise.resolve(),
+      }),
+    ).resolves.toBe(0);
+
+    expect(fetch).toHaveBeenCalledWith("http://localhost:3000/documents/new", {
+      cache: "no-store",
+      redirect: "manual",
+    });
+  });
+
+  it("auth smoke attempts browser logout before checking protected pages", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValue({ status: 307, headers: { get: () => "/login" }, text: () => Promise.resolve("") });
+    const execFileSync = vi.fn((_, args) => {
+      if (args[0] === "text") {
+        return visibleCoreText;
+      }
+      if (args[0] === "console") {
+        return "";
+      }
+
+      return "";
+    });
+
+    await expect(
+      runGstackE2E({
+        browse: "/tmp/fake-browse",
+        existsSync: () => true,
+        execFileSync,
+        fetch,
+        pages: authSmokePages,
+        sleep: () => Promise.resolve(),
+      }),
+    ).resolves.toBe(0);
+
+    const commands = execFileSync.mock.calls.map((call) => call[1].join(" "));
+    expect(commands).toContain("goto http://localhost:3000/workbench");
+    expect(commands).toContain("js document.querySelector('form.logout-form')?.requestSubmit()");
+    expect(commands.indexOf("js document.querySelector('form.logout-form')?.requestSubmit()")).toBeLessThan(
+      commands.indexOf("goto http://localhost:3000/documents/new"),
+    );
+  });
+
+  it("auth smoke clears browser storage before checking protected pages", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValue({ status: 307, headers: { get: () => "/login" }, text: () => Promise.resolve("") });
+    const execFileSync = vi.fn((_, args) => {
+      if (args[0] === "text") {
+        return visibleCoreText;
+      }
+      if (args[0] === "console") {
+        return "";
+      }
+
+      return "";
+    });
+
+    await expect(
+      runGstackE2E({
+        browse: "/tmp/fake-browse",
+        existsSync: () => true,
+        execFileSync,
+        fetch,
+        pages: authSmokePages,
+        sleep: () => Promise.resolve(),
+      }),
+    ).resolves.toBe(0);
+
+    const commands = execFileSync.mock.calls.map((call) => call[1].join(" "));
+    expect(commands).toContain("js localStorage.clear(); sessionStorage.clear();");
+    expect(commands.indexOf("js localStorage.clear(); sessionStorage.clear();")).toBeLessThan(
+      commands.indexOf("goto http://localhost:3000/documents/new"),
+    );
+  });
+
+  it("auth smoke uses real protected pages and unauthenticated guard copy", () => {
+    expect(authSmokePages).toEqual([
+      { path: "/documents/new", texts: ["登录 OA MVP"], unauthenticated: true },
+      { path: "/documents/mine", texts: ["请先登录", "前往登录页"], unauthenticated: true },
+      { path: "/tasks/todo", texts: ["请先登录", "前往登录页"], unauthenticated: true },
+    ]);
   });
 
   it("prints gstack command output when a browser step fails", async () => {

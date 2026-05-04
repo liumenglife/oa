@@ -15,11 +15,13 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 vi.mock("@/lib/supabase/server", () => ({
+  createSupabaseServiceRoleClient: vi.fn(),
   createSupabaseServerClient: vi.fn(),
 }));
 
 vi.mock("@/lib/admin", () => ({
   addDepartment: vi.fn(),
+  createAdminManagedUser: vi.fn(),
   updateUserAssignment: vi.fn(),
   validateUserAssignment: vi.fn(),
   updateProfileDepartment: vi.fn(),
@@ -29,13 +31,15 @@ vi.mock("@/lib/admin", () => ({
 
 import { revalidatePath } from "next/cache";
 import { getCurrentSession } from "@/lib/auth";
-import { addDepartment, updateProfileDepartment, updateProfileRole, updateRolePermissions, updateUserAssignment, validateUserAssignment } from "@/lib/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { createDepartmentAction, updateRolePermissionsAction, updateUserAssignmentAction } from "@/lib/admin-actions";
+import { addDepartment, createAdminManagedUser, updateProfileDepartment, updateProfileRole, updateRolePermissions, updateUserAssignment, validateUserAssignment } from "@/lib/admin";
+import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
+import { createDepartmentAction, createManagedUserAction, updateRolePermissionsAction, updateUserAssignmentAction } from "@/lib/admin-actions";
 
 const mockedSession = vi.mocked(getCurrentSession);
 const mockedCreateClient = vi.mocked(createSupabaseServerClient);
+const mockedCreateServiceRoleClient = vi.mocked(createSupabaseServiceRoleClient);
 const mockedAddDepartment = vi.mocked(addDepartment);
+const mockedCreateAdminManagedUser = vi.mocked(createAdminManagedUser);
 const mockedUpdateUserAssignment = vi.mocked(updateUserAssignment);
 const mockedValidateUserAssignment = vi.mocked(validateUserAssignment);
 const mockedUpdateProfileDepartment = vi.mocked(updateProfileDepartment);
@@ -53,6 +57,7 @@ function formData(values: Record<string, string>) {
 beforeEach(() => {
   vi.clearAllMocks();
   mockedCreateClient.mockResolvedValue({} as Awaited<ReturnType<typeof createSupabaseServerClient>>);
+  mockedCreateServiceRoleClient.mockReturnValue(null);
 });
 
 describe("admin action gate", () => {
@@ -61,6 +66,7 @@ describe("admin action gate", () => {
 
     await expect(createDepartmentAction(formData({ name: "财务部" }))).rejects.toThrow("REDIRECT:/login");
     expect(mockedAddDepartment).not.toHaveBeenCalled();
+    expect(mockedCreateAdminManagedUser).not.toHaveBeenCalled();
   });
 
   it("returns forbidden for non-admin users before mutating", async () => {
@@ -101,6 +107,35 @@ describe("admin actions", () => {
     expect(mockedUpdateProfileDepartment).not.toHaveBeenCalled();
     expect(mockedUpdateProfileRole).not.toHaveBeenCalled();
     expect(revalidatePath).toHaveBeenCalledWith("/admin/users");
+  });
+
+  it("creates a managed user with service role client then revalidates users page", async () => {
+    const serviceClient = { service: true } as unknown as Awaited<ReturnType<typeof createSupabaseServiceRoleClient>>;
+    mockedCreateServiceRoleClient.mockReturnValue(serviceClient);
+    mockedCreateAdminManagedUser.mockResolvedValue({ ok: true, profileId: "profile-new" });
+
+    await expect(createManagedUserAction(formData({
+      email: "new.user@example.com",
+      name: "新用户",
+      password: "password123",
+      departmentId: "dept-1",
+      roleId: "role-1",
+    }))).resolves.toEqual({ ok: true, profileId: "profile-new" });
+
+    expect(mockedCreateAdminManagedUser).toHaveBeenCalledWith(serviceClient, {}, {
+      email: "new.user@example.com",
+      name: "新用户",
+      password: "password123",
+      departmentId: "dept-1",
+      roleId: "role-1",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/users");
+  });
+
+  it("returns an error before creating managed user when required fields are missing", async () => {
+    await expect(createManagedUserAction(formData({ email: "", name: "新用户", password: "", departmentId: "dept-1", roleId: "role-1" }))).resolves.toEqual({ ok: false, error: "姓名、邮箱、初始密码和角色不能为空" });
+    expect(mockedCreateAdminManagedUser).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("maps an empty user assignment department to null", async () => {

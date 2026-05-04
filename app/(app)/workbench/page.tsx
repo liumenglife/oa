@@ -3,7 +3,7 @@ import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
 import { formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { visibleWorkbenchItems, workbenchCounts } from "@/lib/workbench";
+import { getCurrentUserWorkbenchSummary } from "@/lib/workbench-queries";
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "通知查询失败";
@@ -34,13 +34,13 @@ export default async function WorkbenchPage() {
     );
   }
 
-  const items = visibleWorkbenchItems(session.user);
-  const counts = workbenchCounts(items);
+  const supabase = await createSupabaseServerClient();
+  const counts = await getCurrentUserWorkbenchSummary(supabase, session.user.id);
   let notices: Awaited<ReturnType<typeof listCurrentUserNotifications>> = [];
   let notificationError = "";
 
   try {
-    notices = await listCurrentUserNotifications(await createSupabaseServerClient(), session.user.id);
+    notices = await listCurrentUserNotifications(supabase, session.user.id);
   } catch (error) {
     notificationError = errorMessage(error);
   }
@@ -52,14 +52,14 @@ export default async function WorkbenchPage() {
         <p className="eyebrow">Role-aware Workbench</p>
         <h1 id="workbench-title">工作台</h1>
         <p className="intro">
-          当前使用本地 demo 数据展示 {session.user.name} 可见的待办、已办、我发起和草稿统计，不代表真实数据库查询已完成。
+          当前展示 {session.user.name} 在真实业务数据中的待办、已办、我发起和草稿统计。
         </p>
         <div className="summary-grid four-up">
           {countLinks.map((card) => (
             <Link className="summary-card summary-link" href={card.href} key={card.key}>
               <span>{card.label}</span>
               <strong>{counts[card.key]}</strong>
-              <p>查看当前角色可访问的本地模拟数据</p>
+              <p>查看当前账号可访问的真实业务记录</p>
             </Link>
           ))}
         </div>

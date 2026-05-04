@@ -36,7 +36,7 @@ export type AdminDashboardData = {
   permissions: AdminPermission[];
 };
 
-export type AdminMutationResult = { ok: true; departmentId?: string } | { ok: false; error: string };
+export type AdminMutationResult = { ok: true; departmentId?: string; profileId?: string } | { ok: false; error: string };
 
 type QueryResult<T> = PromiseLike<{ data: T | null; error: unknown }>;
 type ThenableQuery = QueryResult<unknown>;
@@ -57,6 +57,15 @@ type AdminQuery = {
 export type AdminSupabaseClient = {
   from: (table: string) => unknown;
   rpc?: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+};
+
+export type AdminAuthClient = {
+  auth: {
+    admin: {
+      createUser: (input: { email: string; password: string; email_confirm: boolean; user_metadata: { name: string } }) => PromiseLike<{ data: { user: { id: string } | null } | null; error: unknown }>;
+      deleteUser: (userId: string) => PromiseLike<{ data: unknown; error: unknown }>;
+    };
+  };
 };
 
 type DepartmentRow = {
@@ -174,6 +183,47 @@ export async function addDepartment(client: AdminSupabaseClient, input: { name: 
   }
 
   return { ok: true, departmentId: typeof data === "object" && data && "id" in data && typeof data.id === "string" ? data.id : undefined };
+}
+
+export async function createAdminManagedUser(
+  authClient: AdminAuthClient | null,
+  dbClient: AdminSupabaseClient,
+  input: { email: string; name: string; password: string; departmentId: string | null; roleId: string },
+): Promise<AdminMutationResult> {
+  if (!authClient) {
+    return { ok: false, error: "缺少 Supabase service role key，无法创建真实登录账号" };
+  }
+
+  const email = input.email.trim();
+  const name = input.name.trim();
+  const password = input.password.trim();
+  const created = await authClient.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { name },
+  });
+  if (created.error || !created.data?.user?.id) {
+    return { ok: false, error: errorMessage(created.error) };
+  }
+
+  const profileId = created.data.user.id;
+  const profileResult = await adminQuery(dbClient.from("profiles"))
+    .insert({ id: profileId, user_id: profileId, email, name, department_id: input.departmentId, status: "active" })
+    .select("id")
+    .single();
+  if (profileResult.error) {
+    await authClient.auth.admin.deleteUser(profileId);
+    return { ok: false, error: errorMessage(profileResult.error) };
+  }
+
+  const assignmentResult = await updateUserAssignment(dbClient, { profileId, departmentId: input.departmentId, roleId: input.roleId });
+  if (!assignmentResult.ok) {
+    await authClient.auth.admin.deleteUser(profileId);
+    return assignmentResult;
+  }
+
+  return { ok: true, profileId };
 }
 
 export async function updateProfileDepartment(client: AdminSupabaseClient, profileId: string, departmentId: string): Promise<AdminMutationResult> {
