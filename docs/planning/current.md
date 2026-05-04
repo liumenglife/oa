@@ -32,8 +32,8 @@
 - [✓] Task 6: 添加端到端验证与 QA 覆盖。
 - [✓] Task 7: 实现真实登录与退出流程。
 - [✓] Task 8: 实现组织架构、用户管理、角色与权限管理。
-- [•] Task 9: 实现公文草稿保存、提交与审批前撤回的持久化闭环。
-- [ ] Task 10: 实现两级审批通过、驳回到起草与权限校验的持久化闭环。
+- [✓] Task 9: 实现公文草稿保存、提交与审批前撤回的持久化闭环。
+- [•] Task 10: 实现两级审批通过、驳回到起草与权限校验的持久化闭环。
 - [ ] Task 11: 实现附件上传与下载。
 - [ ] Task 12: 实现站内通知和基础审计事件的持久化验收。
 - [ ] Task 13: 完成第 1 批规格级端到端验收与 QA 复审。
@@ -54,7 +54,7 @@
 - `[•]` 代表正在执行
 
 ## 9. 当前正在做
-- 正在推进 Task 9 公文草稿保存、提交与审批前撤回的持久化闭环。
+- 正在推进 Task 10 两级审批通过、驳回到起草与权限校验的持久化闭环。
 
 ## 10. 已完成里程碑
 - [✓] 已初始化 `docs/planning/current.md`、`docs/planning/history.md`、`docs/planning/decisions.md`。
@@ -85,6 +85,7 @@
 - [✓] 主会话已验证 `pnpm test` 通过 5 个测试文件 / 33 个测试，`pnpm run test:e2e` 通过 gstack 3000 核心页面与控制台错误检查。
 - [✓] Task 7 已完成 TDD 修复、规格审查、代码质量审查、质量返工与复审；主会话验证 `pnpm run typecheck`、`pnpm test`、`pnpm run test:e2e` 通过，并已完成 gstack 真实登录/退出验证。
 - [✓] Task 8 已完成管理端组织架构、用户管理、角色权限页面规格复审和代码质量复审；已修复用户分配和角色权限替换的原子性问题，新增并应用增量 migration `supabase/migrations/20260504_0002_admin_management_rpcs.sql` 到常驻 Supabase；数据库查询确认 RPC 存在；`pnpm run typecheck` 通过，`pnpm test` 通过 14 个测试文件 / 86 个测试；gstack 验证 `/admin/organization`、`/admin/users`、`/admin/roles` 可访问，用户分配保存和角色权限保存均无控制台业务错误。
+- [✓] Task 9 已完成公文草稿保存、提交与审批前撤回持久化闭环；已提交 commit `e12b809 feat: persist auth admin and document draft flow`；规格 QA 和代码质量 QA 通过；migration `supabase/migrations/20260505_0003_document_persistence_rpcs.sql` 已应用；数据库确认 RPC `save_document_draft`、`submit_document_draft`、`withdraw_submitted_document` 存在；`pnpm run typecheck` 通过，`pnpm test` 通过 23 个测试文件 / 112 个测试；gstack + DB 验证保存草稿为 `draft`、提交为 `in_department_review` 且生成 `pending department_review` task、撤回为 `withdrawn` 且 task `withdrawn`。
 - [ ] 第 1 批尚未完成流程持久化、附件上传下载、通知审计持久化和规格级验收。
 
 ## 11. 当前阻塞
@@ -97,7 +98,7 @@
 - Task 11 附件上传下载依赖 Supabase Storage 健康状态，进入 Task 11 前需确认 storage healthcheck 正常；当前不构成阻塞。
 
 ## 13. 下一步唯一动作
-- 暂停创建 PR，下一步唯一动作是推进 Task 9 公文草稿保存、提交与审批前撤回的持久化闭环；PR 继续暂停，直到 Task 7-13 全部完成或用户明确要求。
+- 暂停创建 PR，下一步唯一动作是推进 Task 10 两级审批通过、驳回到起草与权限校验的持久化闭环；PR 继续暂停，直到 Task 7-13 全部完成或用户明确要求。
 
 ## 14. 恢复提示
 - Session 恢复时，请检查此文件的状态，并沿着“当前阶段”与“下一步唯一动作”继续推进。

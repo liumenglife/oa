@@ -66,10 +66,10 @@ export async function saveDocumentDraft(
 
   return callDocumentRpc(client, "save_document_draft", {
     actor_profile_id: actorProfileId,
-    target_document_id: input.documentId || null,
-    template_key: "general_oa_document",
-    title,
     body: input.body ?? "",
+    target_document_id: input.documentId || null,
+    template_key: "general_document",
+    title,
     urgency: input.urgency ?? "normal",
   }, input.documentId);
 }

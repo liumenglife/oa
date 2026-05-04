@@ -1,9 +1,18 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Sidebar } from "@/components/sidebar";
+import { approveDocumentTaskAction, rejectDocumentTaskAction } from "@/lib/document-actions";
+import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
-import { itemStatusLabel, visibleWorkbenchItems } from "@/lib/workbench";
+import { documentUrgencyLabel, listTodoApprovalTasks } from "@/lib/document-queries";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export default async function TodoTasksPage() {
+type TodoTasksPageProps = {
+  searchParams?: Promise<{ error?: string }>;
+};
+
+export default async function TodoTasksPage({ searchParams }: TodoTasksPageProps) {
+  const params = await searchParams;
   const session = await getCurrentSession();
 
   if (!session.user) {
@@ -21,7 +30,23 @@ export default async function TodoTasksPage() {
     );
   }
 
-  const items = visibleWorkbenchItems(session.user, "todo");
+  const items = await listTodoApprovalTasks(await createSupabaseServerClient(), session.user.id);
+  const approveTask = async (formData: FormData) => {
+    "use server";
+
+    const result = await approveDocumentTaskAction(formData);
+    if (!result.ok) {
+      redirect(`/tasks/todo?error=${encodeURIComponent(result.error)}`);
+    }
+  };
+  const rejectTask = async (formData: FormData) => {
+    "use server";
+
+    const result = await rejectDocumentTaskAction(formData);
+    if (!result.ok) {
+      redirect(`/tasks/todo?error=${encodeURIComponent(result.error)}`);
+    }
+  };
 
   return (
     <main className="app-shell">
@@ -29,18 +54,30 @@ export default async function TodoTasksPage() {
       <section className="workbench document-page" aria-labelledby="todo-title">
         <p className="eyebrow">Todo Tasks</p>
         <h1 id="todo-title">待办事项</h1>
-        <p className="intro">仅展示分配给当前 demo 角色的本地模拟待办，不代表真实数据库查询已完成。审批动作将在 Task 10 接入真实流程。</p>
+        <p className="intro">仅展示分配给当前用户且尚未处理的真实审批任务。</p>
+        {params?.error ? <p className="form-error" role="alert">审批处理失败：{params.error}</p> : null}
         <ul className="item-list">
           {items.map((item) => (
             <li key={item.id}>
               <strong>{item.title}</strong>
-              <span>{item.step} · {itemStatusLabel(item)}</span>
-              <small>{item.creator} · {item.updatedAt}</small>
-              <Link className="text-action" href={`/documents/${item.id}`}>查看详情</Link>
+              <span>{item.currentStep} · {documentStatusLabels[item.status]} · {documentUrgencyLabel(item.urgency)}</span>
+              <small>{item.creatorName} · {item.handledAt}</small>
+              <div className="approval-actions">
+                <Link className="text-action" href={`/documents/${item.documentId}`}>查看详情</Link>
+                <form action={approveTask}>
+                  <input type="hidden" name="taskId" value={item.id} />
+                  <button type="submit">通过</button>
+                </form>
+                <form action={rejectTask}>
+                  <input type="hidden" name="taskId" value={item.id} />
+                  <input name="comment" placeholder="驳回意见" required />
+                  <button type="submit">驳回</button>
+                </form>
+              </div>
             </li>
           ))}
         </ul>
-        {items.length === 0 ? <p className="empty-state">当前角色暂无本地模拟待办。</p> : null}
+        {items.length === 0 ? <p className="empty-state">当前用户暂无待办。</p> : null}
       </section>
     </main>
   );

@@ -184,7 +184,7 @@ insert into public.document_templates (
   created_by
 ) values (
   '50000000-0000-0000-0000-000000000001',
-  'general_oa_document',
+  'general_document',
   '通用 OA 公文',
   '首批验收主路径使用的默认两级串行审批模板',
   '[{"key":"title","label":"标题","type":"text","required":true},{"key":"body","label":"正文","type":"richtext","required":true},{"key":"urgency","label":"紧急程度","type":"select","required":true,"options":["normal","urgent"]}]'::jsonb,

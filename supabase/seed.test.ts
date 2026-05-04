@@ -64,4 +64,11 @@ describe("supabase seed", () => {
       expect(seedSql).toContain(`'{"sub":"${userId}","email":"${email}","email_verified":false,"phone_verified":false}'::jsonb`);
     }
   });
+
+  it("seeds the default document template with the API business key", async () => {
+    const seedSql = await readFile(seedPath, "utf8");
+
+    expect(seedSql).toContain("'general_document'");
+    expect(seedSql).not.toContain("'general_oa_document'");
+  });
 });

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { approveDocumentTask, rejectDocumentTask } from "@/lib/approval-persistence";
 import { getCurrentSession } from "@/lib/auth";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument, type DocumentMutationResult } from "@/lib/document-persistence";
 import type { DocumentUrgency } from "@/lib/documents";
@@ -31,6 +32,12 @@ function revalidateDocumentViews(documentId?: string) {
   if (documentId) {
     revalidatePath(`/documents/${documentId}`);
   }
+}
+
+function revalidateApprovalViews(documentId?: string) {
+  revalidatePath("/tasks/todo");
+  revalidatePath("/tasks/done");
+  revalidateDocumentViews(documentId);
 }
 
 export async function saveDocumentDraftAction(formData: FormData): Promise<DocumentMutationResult> {
@@ -64,6 +71,26 @@ export async function withdrawSubmittedDocumentAction(formData: FormData): Promi
 
   if (result.ok) {
     revalidateDocumentViews(result.documentId);
+  }
+  return result;
+}
+
+export async function approveDocumentTaskAction(formData: FormData): Promise<DocumentMutationResult> {
+  const profileId = await requireProfileId();
+  const result = await approveDocumentTask(await createSupabaseServerClient(), profileId, formValue(formData, "taskId"));
+
+  if (result.ok) {
+    revalidateApprovalViews(result.documentId);
+  }
+  return result;
+}
+
+export async function rejectDocumentTaskAction(formData: FormData): Promise<DocumentMutationResult> {
+  const profileId = await requireProfileId();
+  const result = await rejectDocumentTask(await createSupabaseServerClient(), profileId, formValue(formData, "taskId"), formValue(formData, "comment"));
+
+  if (result.ok) {
+    revalidateApprovalViews(result.documentId);
   }
   return result;
 }

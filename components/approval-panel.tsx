@@ -1,44 +1,51 @@
-import {
-  approvalActionLabels,
-  availableApprovalActions,
-  documentStatusLabels,
-  nextDocumentStatus,
-} from "@/lib/approval";
-import type { OaDocument } from "@/lib/documents";
+import { redirect } from "next/navigation";
+import { approveDocumentTaskAction, rejectDocumentTaskAction } from "@/lib/document-actions";
+import type { DocumentDetail } from "@/lib/document-queries";
 
 type ApprovalPanelProps = {
-  document: OaDocument;
+  document: DocumentDetail;
+  error?: string;
 };
 
-export function ApprovalPanel({ document }: ApprovalPanelProps) {
-  const actions = availableApprovalActions(document.status).filter(
-    (action) => action !== "save_draft",
-  );
+export function ApprovalPanel({ document, error }: ApprovalPanelProps) {
+  if (!document.canApprove || !document.currentTaskId) {
+    return null;
+  }
+  const approveTask = async (formData: FormData) => {
+    "use server";
+
+    const result = await approveDocumentTaskAction(formData);
+    if (!result.ok) {
+      redirect(`/documents/${document.id}?error=${encodeURIComponent(result.error)}`);
+    }
+  };
+  const rejectTask = async (formData: FormData) => {
+    "use server";
+
+    const result = await rejectDocumentTaskAction(formData);
+    if (!result.ok) {
+      redirect(`/documents/${document.id}?error=${encodeURIComponent(result.error)}`);
+    }
+  };
 
   return (
     <aside className="approval-panel" aria-labelledby="approval-panel-title">
       <p className="eyebrow">Approval</p>
       <h2 id="approval-panel-title">审批处理</h2>
-      <p>
-        当前状态：<strong>{documentStatusLabels[document.status]}</strong>
-      </p>
-      <p>
-        当前节点：<strong>{document.currentStep}</strong>
-      </p>
-      <label>
-        审批意见
-        <textarea placeholder="填写审批意见。页面为演示占位，不写入数据库。" rows={5} />
-      </label>
+      {error ? <p className="form-error" role="alert">审批处理失败：{error}</p> : null}
       <div className="approval-actions">
-        {actions.length > 0 ? (
-          actions.map((action) => (
-            <button key={action} type="button">
-              {approvalActionLabels[action]} {"->"} {documentStatusLabels[nextDocumentStatus(document.status, action)]}
-            </button>
-          ))
-        ) : (
-          <p>当前状态只读，无可用审批动作。</p>
-        )}
+        <form action={approveTask}>
+          <input type="hidden" name="taskId" value={document.currentTaskId} />
+          <button type="submit">通过</button>
+        </form>
+        <form action={rejectTask}>
+          <input type="hidden" name="taskId" value={document.currentTaskId} />
+          <label>
+            驳回意见
+            <textarea name="comment" placeholder="填写驳回原因，公文将回到起草。" rows={4} required />
+          </label>
+          <button type="submit">驳回到起草</button>
+        </form>
       </div>
     </aside>
   );

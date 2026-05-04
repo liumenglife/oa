@@ -9,5 +9,15 @@ describe("DocumentDetailPage", () => {
 
     expect(pageSource).not.toContain("进入审批");
     expect(pageSource).not.toContain("/approve");
+    expect(pageSource).toContain("ApprovalPanel");
+    expect(pageSource).toContain("profileId");
+  });
+
+  it("passes action failure errors from search params into the approval panel", async () => {
+    const pageSource = await readFile(pagePath, "utf8");
+
+    expect(pageSource).toContain("searchParams?: Promise<{ error?: string }>");
+    expect(pageSource).toContain("const params = await searchParams");
+    expect(pageSource).toContain("<ApprovalPanel document={document} error={params?.error} />");
   });
 });

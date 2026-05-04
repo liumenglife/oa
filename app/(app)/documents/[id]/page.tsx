@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { ApprovalPanel } from "@/components/approval-panel";
 import { Sidebar } from "@/components/sidebar";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
@@ -8,12 +9,18 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type DocumentDetailPageProps = {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ error?: string }>;
 };
 
-export default async function DocumentDetailPage({ params }: DocumentDetailPageProps) {
-  const [{ id }, session] = await Promise.all([params, getCurrentSession()]);
+export default async function DocumentDetailPage({ params: routeParams, searchParams }: DocumentDetailPageProps) {
+  const [{ id }, session] = await Promise.all([routeParams, getCurrentSession()]);
+  const params = await searchParams;
   const role = requireAuthenticatedRole(session);
-  const document = await getDocumentDetail(await createSupabaseServerClient(), id);
+  const profileId = session.user?.id;
+  if (!profileId) {
+    notFound();
+  }
+  const document = await getDocumentDetail(await createSupabaseServerClient(), id, profileId);
 
   if (!document) {
     notFound();
@@ -45,6 +52,7 @@ export default async function DocumentDetailPage({ params }: DocumentDetailPageP
           </div>
         </dl>
         <article className="document-body">{document.body}</article>
+        <ApprovalPanel document={document} error={params?.error} />
         <section className="attachment-placeholder" aria-labelledby="attachment-title">
           <strong id="attachment-title">附件</strong>
           <ul>

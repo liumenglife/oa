@@ -224,7 +224,6 @@ begin
       or new.assignee_id is distinct from old.assignee_id
       or new.step_key is distinct from old.step_key
       or new.created_at is distinct from old.created_at
-      or new.updated_at is distinct from old.updated_at
     ) then
     raise exception 'approval task identity fields cannot be changed by assignee';
   end if;

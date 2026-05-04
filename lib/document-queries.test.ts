@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { listDraftDocuments, listMyDocuments } from "@/lib/document-queries";
+import { listDoneApprovalTasks, listDraftDocuments, listMyDocuments, listTodoApprovalTasks } from "@/lib/document-queries";
 
 type Row = Record<string, unknown>;
 
@@ -57,5 +57,85 @@ describe("document queries", () => {
         canWithdraw: true,
       },
     ]);
+  });
+
+  it("lists current user's real pending approval tasks", async () => {
+    const tasks = tableQuery([
+      {
+        id: "task-1",
+        document_id: "doc-1",
+        step_key: "department_review",
+        task_status: "pending",
+        created_at: "2026-05-04T08:00:00+00:00",
+        documents: {
+          id: "doc-1",
+          title: "标题",
+          urgency: "urgent",
+          status: "in_department_review",
+          current_step: "部门主管审批",
+          profiles: { name: "员工" },
+        },
+      },
+    ]);
+    const client = { from: vi.fn(() => tasks) };
+
+    await expect(listTodoApprovalTasks(client, "profile-manager")).resolves.toEqual([
+      {
+        id: "task-1",
+        documentId: "doc-1",
+        title: "标题",
+        urgency: "urgent",
+        status: "in_department_review",
+        stepKey: "department_review",
+        currentStep: "部门主管审批",
+        creatorName: "员工",
+        handledAt: "2026-05-04 08:00",
+        decision: "pending",
+      },
+    ]);
+
+    expect(client.from).toHaveBeenCalledWith("approval_tasks");
+    expect(tasks.eq).toHaveBeenCalledWith("assignee_id", "profile-manager");
+    expect(tasks.eq).toHaveBeenCalledWith("task_status", "pending");
+  });
+
+  it("lists current user's real handled approval tasks", async () => {
+    const tasks = tableQuery([
+      {
+        id: "task-1",
+        document_id: "doc-1",
+        step_key: "final_review",
+        task_status: "approved",
+        decision: "approved",
+        acted_at: "2026-05-04T09:00:00+00:00",
+        documents: {
+          id: "doc-1",
+          title: "标题",
+          urgency: "normal",
+          status: "approved",
+          current_step: "已完成",
+          profiles: { name: "员工" },
+        },
+      },
+    ]);
+    const client = { from: vi.fn(() => tasks) };
+
+    await expect(listDoneApprovalTasks(client, "profile-admin")).resolves.toEqual([
+      {
+        id: "task-1",
+        documentId: "doc-1",
+        title: "标题",
+        urgency: "normal",
+        status: "approved",
+        stepKey: "final_review",
+        currentStep: "已完成",
+        creatorName: "员工",
+        handledAt: "2026-05-04 09:00",
+        decision: "approved",
+      },
+    ]);
+
+    expect(tasks.eq).toHaveBeenCalledWith("assignee_id", "profile-admin");
+    expect(tasks.in).toHaveBeenCalledWith("task_status", ["approved", "rejected"]);
   });
 });

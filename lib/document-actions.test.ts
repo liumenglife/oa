@@ -24,17 +24,25 @@ vi.mock("@/lib/document-persistence", () => ({
   withdrawSubmittedDocument: vi.fn(),
 }));
 
+vi.mock("@/lib/approval-persistence", () => ({
+  approveDocumentTask: vi.fn(),
+  rejectDocumentTask: vi.fn(),
+}));
+
 import { revalidatePath } from "next/cache";
 import { getCurrentSession } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument } from "@/lib/document-persistence";
-import { saveDocumentDraftAction, submitDocumentDraftAction, withdrawSubmittedDocumentAction } from "@/lib/document-actions";
+import { approveDocumentTask, rejectDocumentTask } from "@/lib/approval-persistence";
+import { approveDocumentTaskAction, rejectDocumentTaskAction, saveDocumentDraftAction, submitDocumentDraftAction, withdrawSubmittedDocumentAction } from "@/lib/document-actions";
 
 const mockedSession = vi.mocked(getCurrentSession);
 const mockedCreateClient = vi.mocked(createSupabaseServerClient);
 const mockedSaveDraft = vi.mocked(saveDocumentDraft);
 const mockedSubmit = vi.mocked(submitDocumentDraft);
 const mockedWithdraw = vi.mocked(withdrawSubmittedDocument);
+const mockedApproveTask = vi.mocked(approveDocumentTask);
+const mockedRejectTask = vi.mocked(rejectDocumentTask);
 
 function formData(values: Record<string, string>) {
   const data = new FormData();
@@ -92,5 +100,28 @@ describe("document actions", () => {
     expect(mockedWithdraw).toHaveBeenCalledWith({}, "profile-1", "doc-1");
     expect(revalidatePath).toHaveBeenCalledWith("/documents/mine");
     expect(revalidatePath).toHaveBeenCalledWith("/documents/doc-1");
+  });
+
+  it("approves a logged in user's assigned task and revalidates task views", async () => {
+    mockedApproveTask.mockResolvedValue({ ok: true, documentId: "doc-1" });
+
+    await expect(approveDocumentTaskAction(formData({ taskId: "task-1" }))).resolves.toEqual({ ok: true, documentId: "doc-1" });
+
+    expect(mockedApproveTask).toHaveBeenCalledWith({}, "profile-1", "task-1");
+    expect(revalidatePath).toHaveBeenCalledWith("/tasks/todo");
+    expect(revalidatePath).toHaveBeenCalledWith("/tasks/done");
+    expect(revalidatePath).toHaveBeenCalledWith("/documents/doc-1");
+  });
+
+  it("rejects a logged in user's assigned task and revalidates editable document views", async () => {
+    mockedRejectTask.mockResolvedValue({ ok: true, documentId: "doc-1" });
+
+    await expect(rejectDocumentTaskAction(formData({ taskId: "task-1", comment: "材料不完整" }))).resolves.toEqual({ ok: true, documentId: "doc-1" });
+
+    expect(mockedRejectTask).toHaveBeenCalledWith({}, "profile-1", "task-1", "材料不完整");
+    expect(revalidatePath).toHaveBeenCalledWith("/tasks/todo");
+    expect(revalidatePath).toHaveBeenCalledWith("/tasks/done");
+    expect(revalidatePath).toHaveBeenCalledWith("/documents/drafts");
+    expect(revalidatePath).toHaveBeenCalledWith("/documents/mine");
   });
 });

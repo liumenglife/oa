@@ -21,11 +21,26 @@ describe("document persistence service", () => {
     expect(client.rpc).toHaveBeenCalledWith("save_document_draft", {
       actor_profile_id: "profile-1",
       target_document_id: null,
-      template_key: "general_oa_document",
+      template_key: "general_document",
       title: "关于采购的请示",
       body: "正文",
       urgency: "urgent",
     });
+  });
+
+  it("calls save_document_draft with database parameter names instead of template_id", async () => {
+    const client = rpcClient({ data: { saved_document_id: "doc-1" } });
+
+    await saveDocumentDraft(client, "profile-1", {
+      title: "关于采购的请示",
+      body: "正文",
+      urgency: "normal",
+    });
+
+    const [, args] = client.rpc.mock.calls[0];
+    expect(Object.keys(args)).toEqual(["actor_profile_id", "body", "target_document_id", "template_key", "title", "urgency"]);
+    expect(args).toMatchObject({ template_key: "general_document" });
+    expect(args).not.toHaveProperty("template_id");
   });
 
   it("accepts Supabase RPC table results returned as rows", async () => {
