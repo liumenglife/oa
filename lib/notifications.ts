@@ -1,0 +1,83 @@
+export type Notification = {
+  id: string;
+  title: string;
+  body: string;
+  recipientId: string;
+  documentId: string | null;
+  approvalTaskId: string | null;
+  read: boolean;
+  createdAt: string;
+};
+
+type NotificationRow = {
+  id: string;
+  recipient_id: string;
+  document_id: string | null;
+  approval_task_id: string | null;
+  title: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
+};
+
+type NotificationQuery = {
+  select: (columns?: string) => NotificationQuery;
+  eq: (column: string, value: string) => NotificationQuery;
+  order: (column: string, options?: { ascending?: boolean }) => PromiseLike<{ data: unknown; error: unknown }>;
+};
+
+export type NotificationQueryClient = {
+  from: (table: string) => unknown;
+};
+
+function query(value: unknown) {
+  return value as NotificationQuery;
+}
+
+function errorMessage(error: unknown) {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  if (typeof error === "object" && error && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return "通知查询失败";
+}
+
+function formatDate(value: string) {
+  return value.replace("T", " ").slice(0, 16);
+}
+
+function notificationFromRow(row: NotificationRow): Notification {
+  return {
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    recipientId: row.recipient_id,
+    documentId: row.document_id,
+    approvalTaskId: row.approval_task_id,
+    read: Boolean(row.read_at),
+    createdAt: formatDate(row.created_at),
+  };
+}
+
+export async function listCurrentUserNotifications(client: NotificationQueryClient, profileId: string) {
+  if (!profileId) {
+    return [];
+  }
+
+  const { data, error } = await query(client.from("notifications"))
+    .select("id,recipient_id,document_id,approval_task_id,title,body,read_at,created_at")
+    .eq("recipient_id", profileId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(errorMessage(error));
+  }
+
+  return ((data ?? []) as NotificationRow[]).map(notificationFromRow);
+}
+
+export function formatNotification(notification: Pick<Notification, "title">) {
+  return notification.title;
+}
