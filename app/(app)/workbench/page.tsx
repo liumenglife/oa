@@ -1,8 +1,13 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
-import { demoNotifications, formatNotification } from "@/lib/notifications";
+import { formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { visibleWorkbenchItems, workbenchCounts } from "@/lib/workbench";
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : "通知查询失败";
+}
 
 const countLinks = [
   { key: "todo", label: "待办事项", href: "/tasks/todo" },
@@ -31,7 +36,14 @@ export default async function WorkbenchPage() {
 
   const items = visibleWorkbenchItems(session.user);
   const counts = workbenchCounts(items);
-  const notices = demoNotifications.filter((notice) => notice.recipientId === session.user?.id);
+  let notices: Awaited<ReturnType<typeof listCurrentUserNotifications>> = [];
+  let notificationError = "";
+
+  try {
+    notices = await listCurrentUserNotifications(await createSupabaseServerClient(), session.user.id);
+  } catch (error) {
+    notificationError = errorMessage(error);
+  }
 
   return (
     <main className="app-shell">
@@ -53,8 +65,9 @@ export default async function WorkbenchPage() {
         </div>
         <section className="list-panel" aria-labelledby="notice-title">
           <h2 id="notice-title">站内通知</h2>
-          {notices.length === 0 ? (
-            <p className="empty-state">暂无面向当前 demo 用户的站内通知。</p>
+          {notificationError ? <p className="form-error" role="alert">通知加载失败：{notificationError}</p> : null}
+          {notices.length === 0 && !notificationError ? (
+            <p className="empty-state">暂无当前用户真实收到的最新站内通知。</p>
           ) : (
             <ul className="item-list">
               {notices.map((notice) => (

@@ -67,6 +67,34 @@ async function canAccessDocument(client: AttachmentPersistenceClient, actorProfi
   return result.data === true ? { ok: true as const } : { ok: false as const, error: "无权访问该公文" };
 }
 
+async function appendAttachmentAuditLog(client: AttachmentPersistenceClient, actorProfileId: string, documentId: string, attachmentId: string, fileName: string) {
+  const result = await client.rpc?.("append_audit_log", {
+    actor_profile_id: actorProfileId,
+    target_document_id: documentId,
+    event_action: "attachment.uploaded",
+    event_details: { attachmentId, fileName },
+  });
+  if (!result) {
+    return { ok: false as const, error: "附件审计记录失败：数据库操作失败" };
+  }
+  if (result.error) {
+    return { ok: false as const, error: `附件审计记录失败：${errorMessage(result.error)}` };
+  }
+  return { ok: true as const };
+}
+
+async function cleanupUploadedAttachment(client: AttachmentPersistenceClient, bucket: StorageBucketClient, attachmentId: string, objectPath: string) {
+  const deleteResult = await query<{
+    delete: () => { eq: (column: string, value: string) => Promise<SupabaseResult> };
+  }>(client.from("attachments"))
+    .delete()
+    .eq("id", attachmentId);
+  const removeResult = await bucket.remove([objectPath]);
+  const cleanupErrors = [deleteResult.error, removeResult.error].filter(Boolean).map(errorMessage);
+
+  return cleanupErrors.length > 0 ? { ok: false as const, error: cleanupErrors.join("；") } : { ok: true as const };
+}
+
 export async function uploadDocumentAttachment(
   client: AttachmentPersistenceClient,
   actorProfileId: string,
@@ -126,7 +154,20 @@ export async function uploadDocumentAttachment(
   }
 
   const attachmentId = fieldFromRow(insertResult.data, "id");
-  return attachmentId ? { ok: true, attachmentId, documentId } : { ok: false, error: "附件记录创建失败" };
+  if (!attachmentId) {
+    return { ok: false, error: "附件记录创建失败" };
+  }
+
+  const auditResult = await appendAttachmentAuditLog(client, actorProfileId, documentId, attachmentId, fileName);
+  if (!auditResult.ok) {
+    const cleanupResult = await cleanupUploadedAttachment(client, bucket, attachmentId, objectPath);
+    if (!cleanupResult.ok) {
+      return { ok: false, error: `${auditResult.error}；清理失败：${cleanupResult.error}` };
+    }
+    return auditResult;
+  }
+
+  return { ok: true, attachmentId, documentId };
 }
 
 export async function createAttachmentDownloadUrl(

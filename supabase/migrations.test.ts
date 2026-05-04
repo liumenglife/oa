@@ -30,6 +30,10 @@ const attachmentStorageMigrationPath = new URL(
   "./migrations/20260510_0008_attachment_storage.sql",
   import.meta.url,
 );
+const notificationAuditMigrationPath = new URL(
+  "./migrations/20260511_0009_notification_audit_events.sql",
+  import.meta.url,
+);
 const allowedAttachmentMimeTypes = [
   "application/pdf",
   "application/msword",
@@ -278,5 +282,67 @@ describe("supabase migrations", () => {
     expect(helperSql).toMatch(/\(storage\.foldername\(name\)\)\[1\]\s*~\*\s*'\^\[0-9a-f\]/);
     expect(attachmentStorageSql).toContain("public.current_user_can_access_document(public.attachment_document_id_from_path(name))");
     expect(attachmentStorageSql).not.toContain("public.current_user_can_access_document((storage.foldername(name))[1]::uuid)");
+  });
+
+  it("persists document draft submit and withdraw audit events inside their RPC success paths", async () => {
+    const sql = await readFile(notificationAuditMigrationPath, "utf8");
+
+    expect(sql).toContain("create or replace function public.append_audit_log");
+    expect(sql).toContain("create or replace function public.save_document_draft");
+    expect(sql).toContain("create or replace function public.submit_document_draft");
+    expect(sql).toContain("create or replace function public.withdraw_submitted_document");
+    expect(sql).toContain("public.append_audit_log(actor_profile_id, saved_document_id, 'document.draft_saved'");
+    expect(sql).toContain("public.append_audit_log(actor_profile_id, saved_document_id, 'document.submitted'");
+    expect(sql).toContain("public.append_audit_log(actor_profile_id, saved_document_id, 'document.withdrawn'");
+  });
+
+  it("creates assignee notifications transactionally when submit and department approval create pending tasks", async () => {
+    const sql = await readFile(notificationAuditMigrationPath, "utf8");
+
+    expect(sql).toContain("create or replace function public.create_notification");
+    expect(sql).toContain("public.create_notification(department_manager_id, saved_document_id, task_id");
+    expect(sql).toContain("'部门主管审批待办'");
+    expect(sql).toContain("public.create_notification(final_assignee_id, task_record.document_id, next_task_id");
+    expect(sql).toContain("'行政终审待办'");
+  });
+
+  it("persists approval success, rejection and requester outcome notifications in approval RPCs", async () => {
+    const sql = await readFile(notificationAuditMigrationPath, "utf8");
+
+    expect(sql).toContain("public.append_audit_log(actor_profile_id, task_record.document_id, 'approval.department_approved'");
+    expect(sql).toContain("public.append_audit_log(actor_profile_id, task_record.document_id, 'approval.final_approved'");
+    expect(sql).toContain("public.append_audit_log(actor_profile_id, task_record.document_id, 'approval.rejected'");
+    expect(sql).toContain("public.create_notification(task_record.creator_id, task_record.document_id, null");
+    expect(sql).toContain("'公文已通过'");
+    expect(sql).toContain("'公文已驳回'");
+  });
+
+  it("does not allow authenticated users to insert notifications directly", async () => {
+    const sql = await readFile(notificationAuditMigrationPath, "utf8");
+
+    expect(sql).toContain("drop policy if exists \"authenticated create notifications through RPC helpers\" on public.notifications");
+    expect(sql).not.toContain("on public.notifications for insert\n  to authenticated");
+    expect(sql).not.toContain("recipient_id = public.current_profile_id() or public.current_user_is_admin()");
+  });
+
+  it("keeps the notification helper internal to trusted security definer RPCs", async () => {
+    const sql = await readFile(notificationAuditMigrationPath, "utf8");
+    const helperStart = sql.indexOf("create or replace function public.create_notification");
+    const auditStart = sql.indexOf("create or replace function public.append_audit_log");
+
+    expect(helperStart).toBeGreaterThan(-1);
+    const helperSql = sql.slice(helperStart, auditStart);
+
+    expect(sql).toContain("revoke execute on function public.create_notification(uuid, uuid, uuid, text, text) from public");
+    expect(sql).toContain("revoke execute on function public.create_notification(uuid, uuid, uuid, text, text) from authenticated");
+    expect(helperSql).toContain("if public.current_profile_id() is null then");
+    expect(helperSql).toContain("raise exception '必须登录后才能创建通知'");
+  });
+
+  it("relaxes audit insert policy through trusted RPC helpers only", async () => {
+    const sql = await readFile(notificationAuditMigrationPath, "utf8");
+
+    expect(sql).toContain("create policy \"authenticated append own audit logs\"");
+    expect(sql).toContain("actor_id = public.current_profile_id() or public.current_user_is_admin()");
   });
 });

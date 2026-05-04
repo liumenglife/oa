@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 import { createAttachmentDownloadUrl, uploadDocumentAttachment } from "@/lib/attachment-persistence";
 
 function storageBucket(options: {
-  upload?: { data?: unknown; error?: unknown };
-  remove?: { data?: unknown; error?: unknown };
-  signedUrl?: { data?: unknown; error?: unknown };
+  upload?: { data: unknown; error: unknown };
+  remove?: { data: unknown; error: unknown };
+  signedUrl?: { data: unknown; error: unknown };
 } = {}) {
   return {
     upload: vi.fn().mockResolvedValue(options.upload ?? { data: { path: "doc-1/file.txt" }, error: null }),
@@ -15,29 +15,46 @@ function storageBucket(options: {
 }
 
 function client(options: {
-  rpc?: { data?: unknown; error?: unknown };
-  insert?: { data?: unknown; error?: unknown };
-  attachment?: { data?: unknown; error?: unknown };
+  rpc?: { data: unknown; error: unknown };
+  insert?: { data: unknown; error: unknown };
+  audit?: { data: unknown; error: unknown };
+  attachment?: { data: unknown; error: unknown };
+  delete?: { data: unknown; error: unknown };
   bucket?: ReturnType<typeof storageBucket>;
 } = {}) {
   const bucket = options.bucket ?? storageBucket();
   const insertSingle = vi.fn().mockResolvedValue(options.insert ?? { data: { id: "att-1", document_id: "doc-1" }, error: null });
   const attachmentSingle = vi.fn().mockResolvedValue(options.attachment ?? { data: { document_id: "doc-1", bucket: "oa-attachments", object_path: "doc-1/file.txt", file_name: "file.txt" }, error: null });
+  const deleteEq = vi.fn().mockResolvedValue(options.delete ?? { data: null, error: null });
+  const deleteFromAttachments = vi.fn(() => ({ eq: deleteEq }));
   const from = vi.fn((table: string) => {
     if (table === "attachments") {
       return {
         insert: vi.fn(() => ({ select: vi.fn(() => ({ single: insertSingle })) })),
         select: vi.fn(() => ({ eq: vi.fn(() => ({ single: attachmentSingle })) })),
+        delete: deleteFromAttachments,
       };
     }
     throw new Error(`Unexpected table: ${table}`);
   });
 
+  const rpc = vi.fn((fn: string, _args?: Record<string, unknown>): Promise<{ data: unknown; error: unknown }> => {
+    if (fn === "can_profile_access_document") {
+      return Promise.resolve(options.rpc ?? { data: true, error: null });
+    }
+    if (fn === "append_audit_log") {
+      return Promise.resolve(options.audit ?? { data: null, error: null });
+    }
+    return Promise.resolve({ data: null, error: { message: `Unexpected RPC: ${fn}` } });
+  });
+
   return {
-    rpc: vi.fn().mockResolvedValue(options.rpc ?? { data: true, error: null }),
+    rpc,
     from,
     storage: { from: vi.fn(() => bucket) },
     bucket,
+    deleteFromAttachments,
+    deleteEq,
   };
 }
 
@@ -55,6 +72,47 @@ describe("attachment persistence service", () => {
     expect(testClient.storage.from).toHaveBeenCalledWith("oa-attachments");
     expect(testClient.bucket.upload).toHaveBeenCalledWith(expect.stringMatching(/^doc-1\/profile-1\/\d+-file\.txt$/), file, { contentType: "text/plain", upsert: false });
     expect(testClient.from).toHaveBeenCalledWith("attachments");
+    expect(testClient.rpc).toHaveBeenCalledWith("append_audit_log", {
+      actor_profile_id: "profile-1",
+      target_document_id: "doc-1",
+      event_action: "attachment.uploaded",
+      event_details: { attachmentId: "att-1", fileName: "file.txt" },
+    });
+  });
+
+  it("returns a clear failure when attachment audit logging fails after metadata insert", async () => {
+    const testClient = client({ audit: { data: null, error: { message: "audit failed" } } });
+
+    await expect(uploadDocumentAttachment(testClient, "profile-1", "doc-1", new File(["hello"], "file.txt", { type: "text/plain" }))).resolves.toEqual({
+      ok: false,
+      error: "附件审计记录失败：audit failed",
+    });
+  });
+
+  it("removes attachment metadata and storage when audit logging fails", async () => {
+    const testClient = client({ audit: { data: null, error: { message: "audit failed" } } });
+
+    await expect(uploadDocumentAttachment(testClient, "profile-1", "doc-1", new File(["hello"], "file.txt", { type: "text/plain" }))).resolves.toEqual({
+      ok: false,
+      error: "附件审计记录失败：audit failed",
+    });
+
+    expect(testClient.deleteFromAttachments).toHaveBeenCalled();
+    expect(testClient.deleteEq).toHaveBeenCalledWith("id", "att-1");
+    expect(testClient.bucket.remove).toHaveBeenCalledWith([expect.stringMatching(/^doc-1\/profile-1\/\d+-file\.txt$/)]);
+  });
+
+  it("reports cleanup failure when audit logging fails and compensation cleanup fails", async () => {
+    const testClient = client({
+      audit: { data: null, error: { message: "audit failed" } },
+      delete: { data: null, error: { message: "delete failed" } },
+      bucket: storageBucket({ remove: { data: null, error: { message: "remove failed" } } }),
+    });
+
+    await expect(uploadDocumentAttachment(testClient, "profile-1", "doc-1", new File(["hello"], "file.txt", { type: "text/plain" }))).resolves.toEqual({
+      ok: false,
+      error: "附件审计记录失败：audit failed；清理失败：delete failed；remove failed",
+    });
   });
 
   it("removes the storage object when database metadata insert fails", async () => {

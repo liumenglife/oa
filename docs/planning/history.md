@@ -20,3 +20,10 @@
 - **完成状态**: 规格 QA 通过，代码质量 QA 多轮修复后通过；已按用户要求在 Task 全绿后完成自动 commit。
 - **验证证据摘要**: migration `supabase/migrations/20260506_0004_approval_workflow_rpcs.sql`、`supabase/migrations/20260507_0005_document_template_key_fix.sql`、`supabase/migrations/20260508_0006_document_template_key_data_fix.sql`、`supabase/migrations/20260509_0007_approval_task_trigger_fix.sql` 已应用到常驻 Supabase；数据库确认 RPC `approve_document_task(uuid, uuid)` 和 `reject_document_task(uuid, uuid, text)` 存在；主会话真实 API/DB 验证员工提交后进入 `in_department_review` 并生成部门审批 `pending` task，部门主管通过后进入 `in_final_review` 并生成 admin `final_review` pending task，管理员终审通过后文档为 `approved` 且 `current_task_id` 清空，部门主管驳回后文档回 `draft` 且 task 为 `rejected`；`pnpm run typecheck` 通过；`pnpm test` 通过 27 个测试文件 / 137 个测试。
 - **归档说明**: 本条仅为 Task 10 收口快照；当前批次仍在 `current.md` 中继续推进 Task 11-13，未迁移整个批次。
+
+### Task 11 收口快照
+- [✓] Task 11: 实现附件上传与下载。
+- **commit**: `9008652 feat: add document attachment storage`
+- **完成状态**: 规格 QA 通过，代码质量 QA 修复后通过；已按用户要求在 Task 全绿后完成自动 commit。
+- **验证证据摘要**: migration `supabase/migrations/20260510_0008_attachment_storage.sql` 已应用到常驻 Supabase；Storage bucket `oa-attachments` 已确认私有、10MB、MIME 白名单；真实 Storage 验证员工 token 上传 `text/plain` 附件对象成功，写入 `attachments` 记录成功，生成 signed URL 成功，下载 signed URL 返回原内容 `Task 11 attachment verification`；`pnpm run typecheck` 通过；`pnpm test` 通过 28 个测试文件 / 154 个测试。
+- **归档说明**: 本条仅为 Task 11 收口快照；当前批次仍在 `current.md` 中继续推进 Task 12-13，未迁移整个批次。

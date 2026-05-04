@@ -1,70 +1,83 @@
-import type { WorkbenchItem } from "@/lib/workbench";
-
-export type NotificationKind = "task_created" | "document_approved" | "document_rejected" | "draft_saved";
-
 export type Notification = {
   id: string;
-  kind: NotificationKind;
   title: string;
   body: string;
   recipientId: string;
+  documentId: string | null;
+  approvalTaskId: string | null;
   read: boolean;
   createdAt: string;
 };
 
-const notificationLabels: Record<NotificationKind, string> = {
-  task_created: "新待办",
-  document_approved: "审批通过",
-  document_rejected: "审批驳回",
-  draft_saved: "草稿保存",
+type NotificationRow = {
+  id: string;
+  recipient_id: string;
+  document_id: string | null;
+  approval_task_id: string | null;
+  title: string;
+  body: string;
+  read_at: string | null;
+  created_at: string;
 };
 
-export const demoNotifications: Notification[] = [
-  {
-    id: "notice-001",
-    kind: "task_created",
-    title: "你有一条新的部门审批待办",
-    body: "关于第二季度办公用品采购的请示已进入部门主管审批。",
-    recipientId: "demo-manager",
-    read: false,
-    createdAt: "2026-05-03 09:21",
-  },
-  {
-    id: "notice-002",
-    kind: "task_created",
-    title: "你有一条新的行政终审待办",
-    body: "关于发布员工行为规范的通知已进入行政终审。",
-    recipientId: "demo-admin",
-    read: false,
-    createdAt: "2026-05-03 11:16",
-  },
-  {
-    id: "notice-003",
-    kind: "draft_saved",
-    title: "草稿已保存",
-    body: "关于新员工入职资料收集的请示保存在草稿箱。",
-    recipientId: "demo-employee",
-    read: true,
-    createdAt: "2026-05-03 14:05",
-  },
-];
+type NotificationQuery = {
+  select: (columns?: string) => NotificationQuery;
+  eq: (column: string, value: string) => NotificationQuery;
+  order: (column: string, options?: { ascending?: boolean }) => PromiseLike<{ data: unknown; error: unknown }>;
+};
 
-export function notificationTitle(kind: NotificationKind) {
-  return notificationLabels[kind];
+export type NotificationQueryClient = {
+  from: (table: string) => unknown;
+};
+
+function query(value: unknown) {
+  return value as NotificationQuery;
 }
 
-export function formatNotification(notification: Notification) {
-  return `${notificationTitle(notification.kind)}：${notification.title}`;
+function errorMessage(error: unknown) {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  if (typeof error === "object" && error && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return "通知查询失败";
 }
 
-export function notificationFromWorkbenchItem(item: WorkbenchItem, recipientId: string): Notification {
+function formatDate(value: string) {
+  return value.replace("T", " ").slice(0, 16);
+}
+
+function notificationFromRow(row: NotificationRow): Notification {
   return {
-    id: `notice-${item.id ?? "local"}`,
-    kind: item.status === "draft" ? "draft_saved" : item.status === "todo" ? "task_created" : "document_approved",
-    title: item.title ?? "本地演示公文",
-    body: `${item.step ?? "流程节点"} 已更新。`,
-    recipientId,
-    read: false,
-    createdAt: item.updatedAt ?? "2026-05-03 00:00",
+    id: row.id,
+    title: row.title,
+    body: row.body,
+    recipientId: row.recipient_id,
+    documentId: row.document_id,
+    approvalTaskId: row.approval_task_id,
+    read: Boolean(row.read_at),
+    createdAt: formatDate(row.created_at),
   };
+}
+
+export async function listCurrentUserNotifications(client: NotificationQueryClient, profileId: string) {
+  if (!profileId) {
+    return [];
+  }
+
+  const { data, error } = await query(client.from("notifications"))
+    .select("id,recipient_id,document_id,approval_task_id,title,body,read_at,created_at")
+    .eq("recipient_id", profileId)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    throw new Error(errorMessage(error));
+  }
+
+  return ((data ?? []) as NotificationRow[]).map(notificationFromRow);
+}
+
+export function formatNotification(notification: Pick<Notification, "title">) {
+  return notification.title;
 }
