@@ -14,10 +14,20 @@ pnpm dev
 ## 构建验证
 
 ```bash
+pnpm test
 pnpm build
 ```
 
-当前 Task 1 尚未配置测试框架，`pnpm test` 预期会失败；后续任务会补齐测试脚本与覆盖范围。
+浏览器验证和 E2E 统一使用 gstack，不使用 Playwright：
+
+```bash
+docker compose up -d app
+pnpm test:e2e
+```
+
+首次启动、依赖变更或 `Dockerfile` 变更后再执行 `docker compose up --build -d app` 重建镜像；日常开发使用 `docker compose up -d app`，源码变更会通过 bind mount 热更新。
+
+`pnpm test:e2e` 会调用 `/Users/agent/.local/share/gstack-opencode/browse/dist/browse` 访问 `http://localhost:3000/`，检查 OA MVP 核心页面文字和浏览器控制台错误。
 
 ## Supabase 本地验证
 
@@ -45,6 +55,8 @@ pnpm db:reset
 ## Docker Compose
 
 `docker-compose.yml` 只用于运行 Next.js 应用容器，不承载 Supabase 数据库、Auth、Storage、REST API 或 Realtime。完整 Supabase local stack 必须通过 `pnpm supabase:start` 启动。
+
+应用镜像在 build 阶段安装依赖，容器启动时只运行 `pnpm dev --hostname 0.0.0.0 --port 3000`。Compose 使用 named volumes 隔离容器内 `node_modules` 与 `.next`，避免把宿主机依赖目录或构建产物写入源码 bind mount。
 
 ## 环境变量
 
