@@ -1,17 +1,23 @@
-import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Sidebar } from "@/components/sidebar";
 import { documentStatusLabels } from "@/lib/approval";
-import { getDemoSession } from "@/lib/auth";
-import { getDemoDocument, urgencyLabels } from "@/lib/documents";
+import { getCurrentSession } from "@/lib/auth";
+import { requireAuthenticatedRole } from "@/lib/document-access";
+import { documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type DocumentDetailPageProps = {
   params: Promise<{ id: string }>;
 };
 
 export default async function DocumentDetailPage({ params }: DocumentDetailPageProps) {
-  const [{ id }, session] = await Promise.all([params, getDemoSession()]);
-  const role = session.user?.role ?? "employee";
-  const document = getDemoDocument(id);
+  const [{ id }, session] = await Promise.all([params, getCurrentSession()]);
+  const role = requireAuthenticatedRole(session);
+  const document = await getDocumentDetail(await createSupabaseServerClient(), id);
+
+  if (!document) {
+    notFound();
+  }
 
   return (
     <main className="app-shell">
@@ -21,11 +27,8 @@ export default async function DocumentDetailPage({ params }: DocumentDetailPageP
         <div className="document-heading">
           <div>
             <h1 id="document-title">{document.title}</h1>
-            <p className="intro">发起人：{document.creator}</p>
+            <p className="intro">发起人：{document.creatorName}</p>
           </div>
-          <Link className="text-action" href={`/documents/${document.id}/approve`}>
-            进入审批
-          </Link>
         </div>
         <dl className="document-meta">
           <div>
@@ -34,7 +37,7 @@ export default async function DocumentDetailPage({ params }: DocumentDetailPageP
           </div>
           <div>
             <dt>紧急程度</dt>
-            <dd>{urgencyLabels[document.urgency]}</dd>
+            <dd>{documentUrgencyLabel(document.urgency)}</dd>
           </div>
           <div>
             <dt>当前节点</dt>
@@ -45,10 +48,9 @@ export default async function DocumentDetailPage({ params }: DocumentDetailPageP
         <section className="attachment-placeholder" aria-labelledby="attachment-title">
           <strong id="attachment-title">附件</strong>
           <ul>
-            {document.attachments.map((attachment) => (
-              <li key={attachment}>{attachment}</li>
-            ))}
+            {document.attachments.map((attachment) => <li key={attachment}>{attachment}</li>)}
           </ul>
+          {document.attachments.length === 0 ? <p>暂无附件。</p> : null}
         </section>
         <section className="history-list" aria-labelledby="history-title">
           <h2 id="history-title">审批记录</h2>
@@ -60,6 +62,7 @@ export default async function DocumentDetailPage({ params }: DocumentDetailPageP
               <small>{record.actedAt}</small>
             </article>
           ))}
+          {document.history.length === 0 ? <p className="empty-state">暂无审批记录。</p> : null}
         </section>
       </section>
     </main>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { logoutAction } from "@/lib/auth-actions";
 import type { Role } from "@/lib/permissions";
 import { menusForRole } from "@/lib/permissions";
 
@@ -25,6 +26,9 @@ export function Sidebar({ role }: SidebarProps) {
           </Link>
         ))}
       </nav>
+      <form action={logoutAction} className="logout-form">
+        <button type="submit">退出登录</button>
+      </form>
     </aside>
   );
 }

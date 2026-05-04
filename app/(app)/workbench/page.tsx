@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
-import { getDemoSession } from "@/lib/auth";
+import { getCurrentSession } from "@/lib/auth";
 import { demoNotifications, formatNotification } from "@/lib/notifications";
 import { visibleWorkbenchItems, workbenchCounts } from "@/lib/workbench";
 
@@ -12,7 +12,7 @@ const countLinks = [
 ] as const;
 
 export default async function WorkbenchPage() {
-  const session = await getDemoSession();
+  const session = await getCurrentSession();
 
   if (!session.user) {
     return (

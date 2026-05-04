@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
-import { getDemoSession } from "@/lib/auth";
+import { getCurrentSession } from "@/lib/auth";
 import { itemStatusLabel, visibleWorkbenchItems } from "@/lib/workbench";
 
 export default async function DoneTasksPage() {
-  const session = await getDemoSession();
+  const session = await getCurrentSession();
 
   if (!session.user) {
     return (

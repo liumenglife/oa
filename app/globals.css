@@ -160,11 +160,22 @@ h2 {
   gap: 0.5rem;
 }
 
-.login-form input {
+.login-form input,
+.login-form select {
   border: 1px solid var(--line);
   border-radius: 16px;
   color: var(--foreground);
   font: inherit;
+  padding: 0.9rem 1rem;
+}
+
+.form-error {
+  border: 1px solid #fecaca;
+  border-radius: 16px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-weight: 700;
+  margin: 1.5rem 0 0;
   padding: 0.9rem 1rem;
 }
 
@@ -223,6 +234,26 @@ h2 {
 
 .nav-list a:hover {
   border-color: rgb(253 186 116 / 35%);
+  background: rgb(253 186 116 / 12%);
+}
+
+.logout-form {
+  margin-top: 2rem;
+}
+
+.logout-form button {
+  border: 1px solid rgb(253 186 116 / 35%);
+  border-radius: 16px;
+  background: transparent;
+  color: #ffedd5;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.85rem 0.95rem;
+  width: 100%;
+}
+
+.logout-form button:hover {
   background: rgb(253 186 116 / 12%);
 }
 
@@ -412,6 +443,46 @@ h2 {
 
 .item-list .text-action {
   justify-self: start;
+}
+
+.inline-admin-form {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.inline-admin-form select {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--foreground);
+  font: inherit;
+  padding: 0.75rem 0.85rem;
+}
+
+.inline-admin-form button {
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.75rem 1rem;
+}
+
+.permission-grid {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.permission-grid label {
+  align-items: center;
+  color: var(--muted);
+  display: flex;
+  font-weight: 700;
+  gap: 0.45rem;
 }
 
 .empty-state {

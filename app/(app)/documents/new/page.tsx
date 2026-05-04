@@ -1,10 +1,16 @@
 import { Sidebar } from "@/components/sidebar";
 import { DocumentForm } from "@/components/document-form";
-import { getDemoSession } from "@/lib/auth";
+import { getCurrentSession } from "@/lib/auth";
+import { requireAuthenticatedRole } from "@/lib/document-access";
 
-export default async function NewDocumentPage() {
-  const session = await getDemoSession();
-  const role = session.user?.role ?? "employee";
+type NewDocumentPageProps = {
+  searchParams?: Promise<{ error?: string }>;
+};
+
+export default async function NewDocumentPage({ searchParams }: NewDocumentPageProps) {
+  const params = await searchParams;
+  const session = await getCurrentSession();
+  const role = requireAuthenticatedRole(session);
 
   return (
     <main className="app-shell">
@@ -13,9 +19,9 @@ export default async function NewDocumentPage() {
         <p className="eyebrow">General OA Document</p>
         <h1 id="new-document-title">起草通用公文</h1>
         <p className="intro">
-          先提供本地演示表单，覆盖标题、正文、紧急程度和附件占位；按钮用于表达首批流程动作，不代表真实数据库写入。
+          填写通用 OA 公文内容后保存为当前登录用户的真实草稿，再到草稿箱提交审批。
         </p>
-        <DocumentForm />
+        <DocumentForm error={params?.error} />
       </section>
     </main>
   );

@@ -78,3 +78,13 @@
 - **决策内容**：新增 [AI Agent 开发与测试规范](../guides/development/ai-agent-testing.md)，明确默认以 TypeScript 类型检查、Vitest/Jest 单元测试和 gstack 页面/流程验证为主；Playwright 默认禁止新增，仅作为极少数强回归例外。
 - **决策原因**：统一 AI Agent 的开发验证策略，避免把 gstack 当作单元测试替代品，也避免默认引入 Playwright 造成测试体系膨胀和验证目标混淆。
 - **影响范围**：后续开发任务、Bug 修复、QA、发布检查、PR 前门禁和子 Agent 派发指令。
+
+### [2026-05-03] 16. 第 1 批完成口径纠偏
+- **决策内容**：第 1 批不得以“基础骨架、demo 数据页面和验证体系完成”作为完成标准；必须按 `docs/superpowers/specs/2026-05-03-oa-mvp-design.md` 的 `3.1 第 1 批：最小可运行 OA 闭环` 全量验收。当前暂停创建面向 `main` 的 PR，继续补齐真实登录退出、管理端、流程持久化、附件上传下载、通知审计持久化和规格级 QA。
+- **决策原因**：此前将 Task 1-6 完成误判为第 1 批完成，遗漏了规格中明确列出的多个能力，导致交付口径与用户验收标准不一致。
+- **影响范围**：当前分支收尾策略、任务拆分、PR 创建条件、后续子 Agent 派发和第 1 批验收门槛。
+
+### [2026-05-04] 17. 本机热更新优先，构建与 Docker 作为门禁和按需验证
+- **决策内容**：日常开发默认使用 `pnpm dev` 和本机 `http://localhost:3000` 热更新；默认验证为 `pnpm run typecheck`、`pnpm test` 和必要的 gstack 页面验证。除 PR 前、上线前、修改构建/路由/入口/依赖/环境变量/框架配置/server-client 边界或用户明确要求外，不运行 `pnpm run build`。Docker 和完整 Supabase local stack 不是完全禁用；需要真实 Auth/DB/Storage 验收时允许启动一次并常驻复用，禁止每次测试或 QA 反复 build、up/down、stop/prune，避免重复创建、重启和清理造成资源浪费。
+- **决策原因**：频繁 build、Docker build 和 Supabase 大栈启动会显著拖慢反馈并制造大量 Docker 镜像、容器、volume 与 build cache；开发期更需要快速热更新和轻量验证，最终由 PR/上线门禁兜底。
+- **影响范围**：日常开发入口、子 Agent 验证命令、gstack 验证目标、Docker/Supabase 常驻复用边界、磁盘清理策略和 PR/上线门禁。

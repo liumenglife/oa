@@ -6,16 +6,14 @@ const defaultBrowse = "/Users/agent/.local/share/gstack-opencode/browse/dist/bro
 const defaultUrl = "http://localhost:3000/";
 const homeText = "通用公文闭环工作台";
 const commandTimeout = 15_000;
-const corePages = [
+const smokePages = [
   { path: "/", texts: [homeText, "进入工作台"] },
-  { path: "/workbench", texts: ["工作台", "待办事项", "已办事项", "我发起的", "草稿箱"], role: "employee" },
-  { path: "/documents/drafts", texts: ["草稿箱", "关于新员工入职资料收集的请示"], role: "employee" },
-  { path: "/documents/new", texts: ["起草通用公文", "提交审批"], role: "employee" },
-  { path: "/documents/mine", texts: ["我发起的"], role: "employee" },
-  { path: "/tasks/todo", texts: ["待办事项", "关于第二季度办公用品采购的请示"], role: "manager" },
-  { path: "/tasks/done", texts: ["已办事项", "关于会议室预约规则调整的说明"], role: "manager" },
-  { path: "/tasks/todo", texts: ["待办事项", "关于发布员工行为规范的通知"], role: "admin" },
-  { path: "/tasks/done", texts: ["已办事项", "关于管理员制度归档的终审记录"], role: "admin" },
+  { path: "/login", texts: ["登录 OA MVP"] },
+];
+export const authSmokePages = [
+  { path: "/documents/new", texts: ["登录 OA MVP"] },
+  { path: "/documents/doc-001", texts: ["登录 OA MVP"] },
+  { path: "/documents/doc-001/approve", texts: ["登录 OA MVP"] },
 ];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -28,6 +26,7 @@ export async function runGstackE2E({
   sleep: wait = sleep,
   consoleError = console.error,
   consoleLog = console.log,
+  pages = smokePages,
 } = {}) {
   if (!fileExists(browse)) {
     consoleError(`gstack browse 不存在：${browse}`);
@@ -66,7 +65,7 @@ export async function runGstackE2E({
       await wait(1_000);
     }
 
-    consoleError(`Docker app 未在 60 秒内就绪：${lastError?.message ?? url}`);
+    consoleError(`本机应用未在 60 秒内就绪：${lastError?.message ?? url}`);
     return false;
   }
 
@@ -105,11 +104,8 @@ export async function runGstackE2E({
       return 1;
     }
 
-    for (const page of corePages) {
+    for (const page of pages) {
       run(["console", "--clear"]);
-      if (page.role) {
-        run(["js", `document.cookie = 'oa_demo_role=${page.role}; path=/'`]);
-      }
       run(["goto", pageUrl(page.path)]);
       run(["wait", "--load"]);
       for (const text of page.texts) {
@@ -125,7 +121,7 @@ export async function runGstackE2E({
     return 1;
   }
 
-  consoleLog("gstack E2E 通过：http://localhost:3000/ 核心页面可见且无浏览器控制台错误。");
+  consoleLog("gstack smoke 通过：首页与登录页可见，且无浏览器控制台错误。");
   return 0;
 }
 

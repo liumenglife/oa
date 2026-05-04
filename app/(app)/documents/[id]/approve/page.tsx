@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ApprovalPanel } from "@/components/approval-panel";
 import { Sidebar } from "@/components/sidebar";
 import { documentStatusLabels } from "@/lib/approval";
-import { getDemoSession } from "@/lib/auth";
+import { getCurrentSession } from "@/lib/auth";
+import { requireAuthenticatedRole } from "@/lib/document-access";
 import { getDemoDocument, urgencyLabels } from "@/lib/documents";
 
 type ApproveDocumentPageProps = {
@@ -10,8 +11,8 @@ type ApproveDocumentPageProps = {
 };
 
 export default async function ApproveDocumentPage({ params }: ApproveDocumentPageProps) {
-  const [{ id }, session] = await Promise.all([params, getDemoSession()]);
-  const role = session.user?.role ?? "manager";
+  const [{ id }, session] = await Promise.all([params, getCurrentSession()]);
+  const role = requireAuthenticatedRole(session);
   const document = getDemoDocument(id);
 
   return (

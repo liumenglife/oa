@@ -1,10 +1,19 @@
 insert into auth.users (
   id,
+  instance_id,
   aud,
   role,
   email,
   encrypted_password,
   email_confirmed_at,
+  confirmation_token,
+  recovery_token,
+  email_change,
+  email_change_token_new,
+  email_change_token_current,
+  phone_change,
+  phone_change_token,
+  reauthentication_token,
   raw_app_meta_data,
   raw_user_meta_data,
   created_at,
@@ -12,11 +21,20 @@ insert into auth.users (
 ) values
   (
     '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000000',
     'authenticated',
     'authenticated',
     'employee@example.com',
     extensions.crypt('oa-mvp-password', extensions.gen_salt('bf')),
     now(),
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
     '{"provider":"email","providers":["email"]}'::jsonb,
     '{"name":"普通员工"}'::jsonb,
     now(),
@@ -24,11 +42,20 @@ insert into auth.users (
   ),
   (
     '00000000-0000-0000-0000-000000000002',
+    '00000000-0000-0000-0000-000000000000',
     'authenticated',
     'authenticated',
     'manager@example.com',
     extensions.crypt('oa-mvp-password', extensions.gen_salt('bf')),
     now(),
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
     '{"provider":"email","providers":["email"]}'::jsonb,
     '{"name":"部门主管"}'::jsonb,
     now(),
@@ -36,17 +63,68 @@ insert into auth.users (
   ),
   (
     '00000000-0000-0000-0000-000000000003',
+    '00000000-0000-0000-0000-000000000000',
     'authenticated',
     'authenticated',
     'admin@example.com',
     extensions.crypt('oa-mvp-password', extensions.gen_salt('bf')),
     now(),
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
     '{"provider":"email","providers":["email"]}'::jsonb,
     '{"name":"行政管理员"}'::jsonb,
     now(),
     now()
   )
 on conflict (id) do nothing;
+
+insert into auth.identities (
+  id,
+  user_id,
+  provider_id,
+  identity_data,
+  provider,
+  last_sign_in_at,
+  created_at,
+  updated_at
+) values
+  (
+    gen_random_uuid(),
+    '00000000-0000-0000-0000-000000000001',
+    '00000000-0000-0000-0000-000000000001',
+    '{"sub":"00000000-0000-0000-0000-000000000001","email":"employee@example.com","email_verified":false,"phone_verified":false}'::jsonb,
+    'email',
+    now(),
+    now(),
+    now()
+  ),
+  (
+    gen_random_uuid(),
+    '00000000-0000-0000-0000-000000000002',
+    '00000000-0000-0000-0000-000000000002',
+    '{"sub":"00000000-0000-0000-0000-000000000002","email":"manager@example.com","email_verified":false,"phone_verified":false}'::jsonb,
+    'email',
+    now(),
+    now(),
+    now()
+  ),
+  (
+    gen_random_uuid(),
+    '00000000-0000-0000-0000-000000000003',
+    '00000000-0000-0000-0000-000000000003',
+    '{"sub":"00000000-0000-0000-0000-000000000003","email":"admin@example.com","email_verified":false,"phone_verified":false}'::jsonb,
+    'email',
+    now(),
+    now(),
+    now()
+  )
+on conflict (provider_id, provider) do nothing;
 
 insert into public.departments (id, name)
 values ('10000000-0000-0000-0000-000000000001', '综合管理部')

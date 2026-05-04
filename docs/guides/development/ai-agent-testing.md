@@ -20,6 +20,14 @@ AI Agent 必须优先使用：
 
 ## 验证命令执行策略
 
+默认开发入口是本机热更新：
+
+```bash
+pnpm dev
+```
+
+日常开发访问本机 `http://localhost:3000`，用 HMR 立即查看修改。默认不新启动 Docker，不运行 Docker build，不重复拉起完整 Supabase Docker stack；真实 Auth/DB/Storage 验收可复用已常驻的 Supabase local stack。
+
 默认执行：
 
 ```bash
@@ -44,11 +52,23 @@ npm run build
 - 发布前
 - 用户明确要求
 
+默认不执行：
+
+- 日常页面改动后不执行 `npm run build`
+- 日常组件、样式、业务逻辑改动后不执行 Docker build
+- 普通 gstack 页面验证不新启动或重启完整 Supabase 大栈
+
 规则：
 
 - 小改：`typecheck` + `test` + `gstack`
 - 大改：`typecheck` + `test` + `build` + `gstack`
 - 发布：`typecheck` + `test` + `build` + `gstack:qa/canary`
+
+Docker 和 Supabase 使用边界：
+
+- Docker 只用于部署形态验证、容器兼容性验证、真实 Auth/DB/Storage 验收或用户明确要求。
+- Supabase local 完整大栈只用于真实 Auth/DB/Storage 手动验收、PR 前规格级验收或用户明确要求；允许启动一次并常驻复用。
+- 使用 Docker/Supabase 后，禁止每次测试或 QA 反复 build、up/down、stop/prune；只在明确需要磁盘治理或用户要求时再清理容器、volume、image 和 build cache。
 
 ## 单元测试规范
 
@@ -154,6 +174,8 @@ npm run test
 /gstack:browse
 /gstack:qa
 ```
+
+默认使用本机 `pnpm dev` 的热更新页面做 gstack 验证。真实 Auth/DB/Storage 验收可复用已常驻的 Supabase local stack；只有 PR 前、上线前、部署形态验证或用户明确要求时，才新启动 Docker/Supabase 大栈做完整验收。
 
 ## Bug 修复规则
 

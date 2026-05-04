@@ -1,5 +1,6 @@
-import { cookies } from "next/headers";
 import type { Role } from "@/lib/permissions";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isSupabaseConfigError } from "@/lib/supabase/config";
 
 export type AppSession = {
   user: {
@@ -12,24 +13,140 @@ export type AppSession = {
 
 const demoRoles = new Set<Role>(["employee", "manager", "admin"]);
 
+type SupabaseUser = {
+  id: string;
+  email?: string;
+};
+
+type ProfileRoleRow = {
+  roles?: { key?: string } | { key?: string }[] | null;
+};
+
+type ProfileWithRoles = {
+  id: string;
+  name: string;
+  email: string;
+  profile_roles?: ProfileRoleRow[] | null;
+};
+
+type ProfileLookupResult = { data: ProfileWithRoles | null; error: unknown };
+type ProfileLoader = (userId: string) => Promise<ProfileLookupResult>;
+
 export function roleFromDemoCookie(value: string | undefined): Role | null {
   return demoRoles.has(value as Role) ? (value as Role) : null;
 }
 
-export async function getDemoSession(): Promise<AppSession> {
-  const cookieStore = await cookies();
-  const role = roleFromDemoCookie(cookieStore.get("oa_demo_role")?.value);
+export function mapProfileRoleToAppRole(roleKey: string | undefined): Role | null {
+  if (roleKey === "department_manager") {
+    return "manager";
+  }
+
+  return roleFromDemoCookie(roleKey);
+}
+
+function roleKeyFromProfileRole(row: ProfileRoleRow) {
+  const roles = row.roles;
+  return Array.isArray(roles) ? roles[0]?.key : roles?.key;
+}
+
+function firstAppRole(profileRoles: ProfileRoleRow[] | null | undefined): Role | null {
+  for (const row of profileRoles ?? []) {
+    const role = mapProfileRoleToAppRole(roleKeyFromProfileRole(row));
+    if (role) {
+      return role;
+    }
+  }
+
+  return null;
+}
+
+function logProfileLookupFailure(details: Record<string, string>) {
+  console.warn("auth.profile_lookup_failed", details);
+}
+
+function errorMessage(error: unknown) {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  if (typeof error === "object" && error && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+
+  return "unknown_error";
+}
+
+export async function resolveSessionFromSupabaseUser(
+  user: SupabaseUser | null,
+  loadProfile: ProfileLoader,
+): Promise<AppSession> {
+  if (!user) {
+    return { user: null };
+  }
+
+  const { data: profile, error } = await loadProfile(user.id);
+
+  const role = firstAppRole(profile?.profile_roles);
+  if (error) {
+    logProfileLookupFailure({
+      reason: "query_error",
+      message: errorMessage(error),
+      userId: user.id,
+    });
+    return { user: null };
+  }
+
+  if (!profile) {
+    logProfileLookupFailure({
+      reason: "missing_profile",
+      userId: user.id,
+    });
+    return { user: null };
+  }
 
   if (!role) {
+    logProfileLookupFailure({
+      reason: "missing_role",
+      userId: user.id,
+    });
     return { user: null };
   }
 
   return {
     user: {
-      id: `demo-${role}`,
-      name: role === "admin" ? "管理员" : role === "manager" ? "部门主管" : "普通员工",
-      email: `${role}@oa.local`,
+      id: profile.id,
+      name: profile.name,
+      email: profile.email || user.email || "",
       role,
     },
   };
+}
+
+export async function getCurrentSession(): Promise<AppSession> {
+  let supabase;
+
+  try {
+    supabase = await createSupabaseServerClient();
+  } catch (error) {
+    if (isSupabaseConfigError(error)) {
+      return { user: null };
+    }
+
+    throw error;
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const session = await resolveSessionFromSupabaseUser(user, async (userId) => {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id,name,email,profile_roles(roles(key))")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    return { data, error };
+  });
+
+  return session;
 }

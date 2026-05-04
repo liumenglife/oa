@@ -435,6 +435,10 @@ docs/
 ## 十二、其他规则
 
 - 共享规则只写一份（即本文档），客户端入口（`AGENTS.md`、`CLAUDE.md`）只做薄适配，引用本文档。
+- 默认采用本机热更新开发：前端/Next.js 日常开发优先使用 `pnpm dev` 和本机 `http://localhost:3000`，通过 HMR 立即查看修改；禁止把 Docker build、Docker compose 或完整 Supabase 大栈作为日常开发默认入口，但真实 Auth/DB/Storage 验收可复用已常驻的 Supabase local stack。
+- 默认验证只跑 `pnpm run typecheck`、`pnpm test` 和必要的 gstack 页面验证；除非修改构建配置、路由结构、入口文件、依赖、环境变量、框架配置、server/client 边界，或进入 PR/上线前门禁，否则不运行 `pnpm run build`。
+- Docker 仅用于部署形态验证、明确容器兼容性验证或用户要求；如已为真实 Auth/DB/Storage 验收启动 Supabase local stack，应常驻复用，禁止每次测试或 QA 反复 build、up/down、stop/prune。
+- Supabase local 完整大栈只在需要真实 Auth/DB/Storage 手动验收、PR 前规格级验收或用户明确要求时启动；允许启动一次并常驻复用，单元测试、类型检查和普通页面验证不得重复拉起、重启或清理完整 Supabase Docker stack。
 - 规划真相继续保留在 `docs/planning/current.md`、`docs/planning/history.md`、`docs/planning/decisions.md`。
 - `current.md` 只保留当前批次，历史批次移到 `history.md`。
 - Todo 状态统一使用 `[✓]`、`[•]`、`[ ]`。

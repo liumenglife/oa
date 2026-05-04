@@ -6,22 +6,11 @@ const commandOptions = { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ti
 const visibleCoreText = [
   "通用公文闭环工作台",
   "进入工作台",
-  "工作台",
-  "待办事项",
-  "已办事项",
-  "我发起的",
-  "草稿箱",
-  "起草通用公文",
-  "提交审批",
-  "关于新员工入职资料收集的请示",
-  "关于第二季度办公用品采购的请示",
-  "关于会议室预约规则调整的说明",
-  "关于发布员工行为规范的通知",
-  "关于管理员制度归档的终审记录",
+  "登录 OA MVP",
 ].join(" ");
 
 describe("runGstackE2E", () => {
-  it("waits for the Docker app before opening the browser", async () => {
+  it("waits for the local app before opening the browser", async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true });
     const execFileSync = vi.fn((_, args) => {
       if (args[0] === "text") {
@@ -43,7 +32,7 @@ describe("runGstackE2E", () => {
     expect(fetch).toHaveBeenCalledWith("http://localhost:3000/", { cache: "no-store" });
     expect(execFileSync).toHaveBeenCalledWith(
       "/tmp/fake-browse",
-      ["goto", "http://localhost:3000/"],
+      ["goto", "http://localhost:3000/login"],
       commandOptions,
     );
   });
@@ -73,7 +62,7 @@ describe("runGstackE2E", () => {
     }
   });
 
-  it("clears stale browser console output before navigation and key interactions", async () => {
+  it("默认 smoke 只导航到首页和登录页", async () => {
     const execFileSync = vi.fn((_, args) => {
       if (args[0] === "text") {
         return visibleCoreText;
@@ -95,62 +84,20 @@ describe("runGstackE2E", () => {
     const commands = execFileSync.mock.calls.map((call) => call[1].join(" "));
     expect(commands.indexOf("console --clear")).toBeLessThan(commands.indexOf("goto http://localhost:3000/"));
     expect(commands).toContain("console --clear");
-    expect(commands).toContain("goto http://localhost:3000/workbench");
+    expect(commands.filter((command) => command.startsWith("goto "))).toEqual([
+      "goto http://localhost:3000/",
+      "goto http://localhost:3000/login",
+    ]);
+    expect(commands).toContain("goto http://localhost:3000/login");
+    expect(commands).not.toContain("goto http://localhost:3000/documents/new");
+    expect(commands).not.toContain("goto http://localhost:3000/documents/doc-001");
+    expect(commands).not.toContain("goto http://localhost:3000/documents/doc-001/approve");
     expect(commands.indexOf("console --clear", commands.indexOf("goto http://localhost:3000/"))).toBeLessThan(
-      commands.indexOf("goto http://localhost:3000/workbench"),
+      commands.indexOf("goto http://localhost:3000/login"),
     );
   });
 
-  it("covers OA MVP core navigation pages for employee, manager, and admin flows", async () => {
-    const pageText = new Map([
-      ["http://localhost:3000/", "通用公文闭环工作台 进入工作台"],
-      ["http://localhost:3000/workbench", "工作台 待办事项 已办事项 我发起的 草稿箱"],
-      ["http://localhost:3000/tasks/todo", "待办事项 部门主管审批 关于第二季度办公用品采购的请示 关于发布员工行为规范的通知"],
-      ["http://localhost:3000/tasks/done", "已办事项 行政终审 关于会议室预约规则调整的说明 关于管理员制度归档的终审记录"],
-      ["http://localhost:3000/documents/mine", "我发起的"],
-      ["http://localhost:3000/documents/drafts", "草稿箱 关于新员工入职资料收集的请示"],
-      ["http://localhost:3000/documents/new", "起草通用公文 提交审批"],
-    ]);
-    let currentUrl = "http://localhost:3000/";
-    const execFileSync = vi.fn((_, args) => {
-      if (args[0] === "goto") {
-        currentUrl = args[1];
-        return "";
-      }
-      if (args[0] === "text") {
-        return pageText.get(currentUrl) ?? "";
-      }
-
-      return "";
-    });
-
-    await expect(
-      runGstackE2E({
-        browse: "/tmp/fake-browse",
-        existsSync: () => true,
-        execFileSync,
-        fetch: vi.fn().mockResolvedValue({ ok: true }),
-        sleep: () => Promise.resolve(),
-      }),
-    ).resolves.toBe(0);
-
-    const visitedUrls = execFileSync.mock.calls
-      .filter((call) => call[1][0] === "goto")
-      .map((call) => call[1][1]);
-    expect(visitedUrls).toEqual([
-      "http://localhost:3000/",
-      "http://localhost:3000/workbench",
-      "http://localhost:3000/documents/drafts",
-      "http://localhost:3000/documents/new",
-      "http://localhost:3000/documents/mine",
-      "http://localhost:3000/tasks/todo",
-      "http://localhost:3000/tasks/done",
-      "http://localhost:3000/tasks/todo",
-      "http://localhost:3000/tasks/done",
-    ]);
-  });
-
-  it("sets demo role cookies before role-scoped navigation pages", async () => {
+  it("轻量 smoke 不依赖真实 Supabase Auth 也能通过本地页面可见性验证", async () => {
     const execFileSync = vi.fn((_, args) => {
       if (args[0] === "text") {
         return visibleCoreText;
@@ -170,21 +117,41 @@ describe("runGstackE2E", () => {
     ).resolves.toBe(0);
 
     const commands = execFileSync.mock.calls.map((call) => call[1].join(" "));
-    expect(commands).toContain("js document.cookie = 'oa_demo_role=employee; path=/'");
-    expect(commands).toContain("js document.cookie = 'oa_demo_role=manager; path=/'");
-    expect(commands).toContain("js document.cookie = 'oa_demo_role=admin; path=/'");
-    expect(commands.indexOf("goto http://localhost:3000/")).toBeLessThan(
-      commands.indexOf("js document.cookie = 'oa_demo_role=employee; path=/'"),
-    );
-    expect(commands.indexOf("js document.cookie = 'oa_demo_role=employee; path=/'")).toBeLessThan(
-      commands.indexOf("goto http://localhost:3000/workbench"),
-    );
-    expect(commands.indexOf("js document.cookie = 'oa_demo_role=manager; path=/'")).toBeLessThan(
-      commands.indexOf("goto http://localhost:3000/tasks/todo"),
-    );
-    expect(commands.indexOf("js document.cookie = 'oa_demo_role=admin; path=/'")).toBeLessThan(
-      commands.lastIndexOf("goto http://localhost:3000/tasks/done"),
-    );
+    expect(commands).not.toContainEqual(expect.stringContaining("oa_demo_role"));
+    expect(commands).not.toContainEqual(expect.stringContaining("input[name=\"email\"]"));
+  });
+
+  it("真实 auth 验证命令从默认 smoke 中分离出来", async () => {
+    expect(packageJson.scripts["test:e2e"]).toBe("node scripts/gstack-e2e.mjs");
+    expect(packageJson.scripts["test:e2e:auth"]).toBe("node scripts/gstack-e2e-auth.mjs");
+  });
+
+  it("auth 入口显式使用受保护页面集合", async () => {
+    const execFileSync = vi.fn((_, args) => {
+      if (args[0] === "text") {
+        return visibleCoreText;
+      }
+
+      return "";
+    });
+
+    await expect(
+      runGstackE2E({
+        browse: "/tmp/fake-browse",
+        existsSync: () => true,
+        execFileSync,
+        fetch: vi.fn().mockResolvedValue({ ok: true }),
+        pages: [
+          { path: "/documents/new", texts: ["登录 OA MVP"] },
+          { path: "/documents/doc-001", texts: ["登录 OA MVP"] },
+        ],
+        sleep: () => Promise.resolve(),
+      }),
+    ).resolves.toBe(0);
+
+    const commands = execFileSync.mock.calls.map((call) => call[1].join(" "));
+    expect(commands).toContain("goto http://localhost:3000/documents/new");
+    expect(commands).toContain("goto http://localhost:3000/documents/doc-001");
   });
 
   it("waits for page load after each navigation before reading text", async () => {
@@ -240,16 +207,37 @@ describe("runGstackE2E", () => {
       }),
     ).resolves.toBe(0);
     expect(consoleError).not.toHaveBeenCalled();
-    expect(consoleLog).toHaveBeenCalledWith(
-      "gstack E2E 通过：http://localhost:3000/ 核心页面可见且无浏览器控制台错误。",
-    );
+    expect(consoleLog).toHaveBeenCalledWith("gstack smoke 通过：首页与登录页可见，且无浏览器控制台错误。");
   });
 
-  it("fails when restored OA business data from the old E2E path is missing", async () => {
+  it("默认 smoke 不提交退出表单", async () => {
+    const execFileSync = vi.fn((_, args) => {
+      if (args[0] === "text") {
+        return visibleCoreText;
+      }
+
+      return "";
+    });
+
+    await expect(
+      runGstackE2E({
+        browse: "/tmp/fake-browse",
+        existsSync: () => true,
+        execFileSync,
+        fetch: vi.fn().mockResolvedValue({ ok: true }),
+        sleep: () => Promise.resolve(),
+      }),
+    ).resolves.toBe(0);
+
+    const commands = execFileSync.mock.calls.map((call) => call[1].join(" "));
+    expect(commands).not.toContain("js document.querySelector('form.logout-form').requestSubmit()");
+  });
+
+  it("默认 smoke 不依赖旧的业务数据恢复路径", async () => {
     vi.useFakeTimers();
     const execFileSync = vi.fn((_, args) => {
       if (args[0] === "text") {
-        return "通用公文闭环工作台 进入工作台 工作台 待办事项 已办事项 我发起的 草稿箱 起草通用公文 提交审批";
+        return "登录 OA MVP 通用公文闭环工作台 进入工作台";
       }
       if (args[0] === "console") {
         return "(no console errors)\n";
@@ -270,13 +258,11 @@ describe("runGstackE2E", () => {
 
     await vi.advanceTimersByTimeAsync(30_500);
     try {
-      await expect(result).resolves.toBe(1);
+      await expect(result).resolves.toBe(0);
     } finally {
       vi.useRealTimers();
     }
-    expect(consoleError).toHaveBeenCalledWith(
-      "gstack E2E 未找到页面关键文字：关于新员工入职资料收集的请示",
-    );
+    expect(consoleError).not.toHaveBeenCalledWith(expect.stringContaining("关于新员工入职资料收集的请示"));
   });
 
   it("checks browser console errors immediately after every navigation", async () => {

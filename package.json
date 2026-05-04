@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "node scripts/gstack-e2e.mjs",
+    "test:e2e:auth": "node scripts/gstack-e2e-auth.mjs",
     "start": "next start",
     "supabase:start": "supabase start",
     "supabase:start:db": "supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor",
@@ -22,6 +23,8 @@
     ]
   },
   "dependencies": {
+    "@supabase/ssr": "^0.10.2",
+    "@supabase/supabase-js": "^2.105.1",
     "next": "^15.3.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

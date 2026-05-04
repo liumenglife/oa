@@ -1,10 +1,26 @@
+import { redirect } from "next/navigation";
 import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
+import { saveDocumentDraftAction } from "@/lib/document-actions";
 
 const urgencyOptions = Object.entries(urgencyLabels) as [DocumentUrgency, string][];
 
-export function DocumentForm() {
+async function saveDraftFormAction(formData: FormData) {
+  "use server";
+
+  const result = await saveDocumentDraftAction(formData);
+  if (!result.ok) {
+    redirect(`/documents/new?error=${encodeURIComponent(result.error)}`);
+  }
+}
+
+type DocumentFormProps = {
+  error?: string;
+};
+
+export function DocumentForm({ error }: DocumentFormProps) {
   return (
-    <form className="document-form">
+    <form className="document-form" action={saveDraftFormAction}>
+      {error ? <p className="form-error" role="alert">保存草稿失败：{error}</p> : null}
       <label>
         公文标题
         <input name="title" placeholder="例如：关于办公用品采购的请示" />
@@ -28,8 +44,8 @@ export function DocumentForm() {
         <p>首批页面仅展示上传区域，真实 Supabase Storage 上传将在附件任务中接入。</p>
       </div>
       <div className="form-actions">
-        <button type="button">保存草稿</button>
-        <button type="button">提交审批</button>
+        <button type="submit">保存草稿</button>
+        <a className="text-action" href="/documents/drafts">到草稿箱提交</a>
       </div>
     </form>
   );
