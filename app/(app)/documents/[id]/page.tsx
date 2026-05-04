@@ -1,8 +1,9 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ApprovalPanel } from "@/components/approval-panel";
 import { Sidebar } from "@/components/sidebar";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
+import { createAttachmentDownloadUrlAction, uploadDocumentAttachmentAction } from "@/lib/document-actions";
 import { requireAuthenticatedRole } from "@/lib/document-access";
 import { documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -25,6 +26,24 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
   if (!document) {
     notFound();
   }
+
+  const uploadAttachmentFormAction = async (formData: FormData) => {
+    "use server";
+
+    const result = await uploadDocumentAttachmentAction(formData);
+    if (!result.ok) {
+      redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
+    }
+  };
+  const downloadAttachmentFormAction = async (formData: FormData) => {
+    "use server";
+
+    const result = await createAttachmentDownloadUrlAction(formData);
+    if (!result.ok) {
+      redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
+    }
+    redirect(result.url);
+  };
 
   return (
     <main className="app-shell">
@@ -55,8 +74,25 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
         <ApprovalPanel document={document} error={params?.error} />
         <section className="attachment-placeholder" aria-labelledby="attachment-title">
           <strong id="attachment-title">附件</strong>
-          <ul>
-            {document.attachments.map((attachment) => <li key={attachment}>{attachment}</li>)}
+          {params?.error ? <p className="form-error">{params.error}</p> : null}
+          <form className="attachment-form" action={uploadAttachmentFormAction}>
+            <input type="hidden" name="documentId" value={document.id} />
+            <label>
+              上传附件
+              <input name="file" type="file" required />
+            </label>
+            <button type="submit">上传</button>
+          </form>
+          <ul className="attachment-list">
+            {document.attachments.map((attachment) => (
+              <li key={attachment.id}>
+                <span>{attachment.fileName}</span>
+                <form action={downloadAttachmentFormAction}>
+                  <input type="hidden" name="attachmentId" value={attachment.id} />
+                  <button type="submit">下载附件</button>
+                </form>
+              </li>
+            ))}
           </ul>
           {document.attachments.length === 0 ? <p>暂无附件。</p> : null}
         </section>

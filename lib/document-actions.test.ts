@@ -29,12 +29,18 @@ vi.mock("@/lib/approval-persistence", () => ({
   rejectDocumentTask: vi.fn(),
 }));
 
+vi.mock("@/lib/attachment-persistence", () => ({
+  createAttachmentDownloadUrl: vi.fn(),
+  uploadDocumentAttachment: vi.fn(),
+}));
+
 import { revalidatePath } from "next/cache";
 import { getCurrentSession } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument } from "@/lib/document-persistence";
 import { approveDocumentTask, rejectDocumentTask } from "@/lib/approval-persistence";
-import { approveDocumentTaskAction, rejectDocumentTaskAction, saveDocumentDraftAction, submitDocumentDraftAction, withdrawSubmittedDocumentAction } from "@/lib/document-actions";
+import { createAttachmentDownloadUrl, uploadDocumentAttachment } from "@/lib/attachment-persistence";
+import { approveDocumentTaskAction, createAttachmentDownloadUrlAction, rejectDocumentTaskAction, saveDocumentDraftAction, submitDocumentDraftAction, uploadDocumentAttachmentAction, withdrawSubmittedDocumentAction } from "@/lib/document-actions";
 
 const mockedSession = vi.mocked(getCurrentSession);
 const mockedCreateClient = vi.mocked(createSupabaseServerClient);
@@ -43,6 +49,8 @@ const mockedSubmit = vi.mocked(submitDocumentDraft);
 const mockedWithdraw = vi.mocked(withdrawSubmittedDocument);
 const mockedApproveTask = vi.mocked(approveDocumentTask);
 const mockedRejectTask = vi.mocked(rejectDocumentTask);
+const mockedUploadAttachment = vi.mocked(uploadDocumentAttachment);
+const mockedCreateDownloadUrl = vi.mocked(createAttachmentDownloadUrl);
 
 function formData(values: Record<string, string>) {
   const data = new FormData();
@@ -123,5 +131,22 @@ describe("document actions", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/tasks/done");
     expect(revalidatePath).toHaveBeenCalledWith("/documents/drafts");
     expect(revalidatePath).toHaveBeenCalledWith("/documents/mine");
+  });
+
+  it("uploads a document attachment for the logged in profile and revalidates the detail page", async () => {
+    mockedUploadAttachment.mockResolvedValue({ ok: true, attachmentId: "att-1", documentId: "doc-1" });
+
+    await expect(uploadDocumentAttachmentAction(formData({ documentId: "doc-1", file: "ignored" }))).resolves.toEqual({ ok: true, attachmentId: "att-1", documentId: "doc-1" });
+
+    expect(mockedUploadAttachment).toHaveBeenCalledWith({}, "profile-1", "doc-1", expect.any(File));
+    expect(revalidatePath).toHaveBeenCalledWith("/documents/doc-1");
+  });
+
+  it("creates a signed attachment download URL for the logged in profile", async () => {
+    mockedCreateDownloadUrl.mockResolvedValue({ ok: true, url: "https://signed.example/file.txt" });
+
+    await expect(createAttachmentDownloadUrlAction(formData({ attachmentId: "att-1" }))).resolves.toEqual({ ok: true, url: "https://signed.example/file.txt" });
+
+    expect(mockedCreateDownloadUrl).toHaveBeenCalledWith({}, "profile-1", "att-1");
   });
 });

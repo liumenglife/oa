@@ -20,4 +20,16 @@ describe("DocumentDetailPage", () => {
     expect(pageSource).toContain("const params = await searchParams");
     expect(pageSource).toContain("<ApprovalPanel document={document} error={params?.error} />");
   });
+
+  it("renders attachment upload controls and download actions on the detail page", async () => {
+    const pageSource = await readFile(pagePath, "utf8");
+
+    expect(pageSource).toContain("uploadDocumentAttachmentAction");
+    expect(pageSource).toContain("createAttachmentDownloadUrlAction");
+    expect(pageSource).toContain("uploadAttachmentFormAction");
+    expect(pageSource).toContain("downloadAttachmentFormAction");
+    expect(pageSource).toContain("redirect(result.url)");
+    expect(pageSource).toContain('type="file"');
+    expect(pageSource).toContain("下载附件");
+  });
 });

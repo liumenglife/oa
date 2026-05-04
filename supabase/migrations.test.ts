@@ -26,6 +26,20 @@ const approvalTaskTriggerFixMigrationPath = new URL(
   "./migrations/20260509_0007_approval_task_trigger_fix.sql",
   import.meta.url,
 );
+const attachmentStorageMigrationPath = new URL(
+  "./migrations/20260510_0008_attachment_storage.sql",
+  import.meta.url,
+);
+const allowedAttachmentMimeTypes = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "image/png",
+  "image/jpeg",
+  "text/plain",
+];
 
 function extractPreventAssigneeTaskIdentityChanges(sql: string) {
   const functionStart = sql.indexOf("create or replace function public.prevent_assignee_task_identity_changes");
@@ -226,5 +240,43 @@ describe("supabase migrations", () => {
       expect(triggerFunctionSql).toContain("new.step_key is distinct from old.step_key");
       expect(triggerFunctionSql).toContain("new.created_at is distinct from old.created_at");
     }
+  });
+
+  it("ships attachment storage bucket and access helper in a new incremental migration", async () => {
+    const attachmentStorageSql = await readFile(attachmentStorageMigrationPath, "utf8");
+
+    expect(attachmentStorageSql).toContain("insert into storage.buckets");
+    expect(attachmentStorageSql).toContain("oa-attachments");
+    expect(attachmentStorageSql).toContain("file_size_limit = 10485760");
+    expect(attachmentStorageSql).toContain("create or replace function public.can_profile_access_document");
+    expect(attachmentStorageSql).toContain("create or replace function public.attachment_document_id_from_path");
+    expect(attachmentStorageSql).toContain("create policy \"document participants upload attachment objects\"");
+    expect(attachmentStorageSql).toContain("create policy \"document participants read attachment objects\"");
+    expect(attachmentStorageSql).toContain("public.current_user_can_access_document");
+  });
+
+  it("limits attachment storage uploads to the service allowed mime types at the bucket boundary", async () => {
+    const attachmentStorageSql = await readFile(attachmentStorageMigrationPath, "utf8");
+
+    expect(attachmentStorageSql).toContain("allowed_mime_types");
+    expect(attachmentStorageSql).toContain("file_size_limit = 10485760");
+    for (const mimeType of allowedAttachmentMimeTypes) {
+      expect(attachmentStorageSql).toContain(`'${mimeType}'`);
+    }
+  });
+
+  it("extracts attachment document ids from storage paths without unsafe uuid casts", async () => {
+    const attachmentStorageSql = await readFile(attachmentStorageMigrationPath, "utf8");
+    const helperStart = attachmentStorageSql.indexOf("create or replace function public.attachment_document_id_from_path");
+
+    expect(helperStart).toBeGreaterThan(-1);
+    const helperSql = attachmentStorageSql.slice(helperStart, attachmentStorageSql.indexOf("create policy", helperStart));
+
+    expect(helperSql).toContain("returns uuid");
+    expect(helperSql).toContain("then (storage.foldername(name))[1]::uuid");
+    expect(helperSql).toContain("else null");
+    expect(helperSql).toMatch(/\(storage\.foldername\(name\)\)\[1\]\s*~\*\s*'\^\[0-9a-f\]/);
+    expect(attachmentStorageSql).toContain("public.current_user_can_access_document(public.attachment_document_id_from_path(name))");
+    expect(attachmentStorageSql).not.toContain("public.current_user_can_access_document((storage.foldername(name))[1]::uuid)");
   });
 });

@@ -17,7 +17,7 @@ export type DocumentListItem = {
 export type DocumentDetail = DocumentListItem & {
   currentTaskId: string | null;
   canApprove: boolean;
-  attachments: string[];
+  attachments: { id: string; fileName: string }[];
   history: {
     actor: string;
     action: string;
@@ -82,6 +82,7 @@ type ApprovalTaskListRow = {
 };
 
 type AttachmentRow = {
+  id: string;
   file_name: string;
 };
 
@@ -223,7 +224,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
   }
 
   const [attachments, tasks] = await Promise.all([
-    readRows<AttachmentRow>(query(client.from("attachments")).select("file_name").eq("document_id", documentId).order("created_at", { ascending: true })),
+    readRows<AttachmentRow>(query(client.from("attachments")).select("id,file_name").eq("document_id", documentId).order("created_at", { ascending: true })),
     readRows<ApprovalTaskRow>(query(client.from("approval_tasks")).select("id,assignee_id,step_key,task_status,decision,comment,acted_at,profiles(name)").eq("document_id", documentId).order("created_at", { ascending: true })),
   ]);
   const currentTaskId = (result.data as DocumentRow).current_task_id ?? null;
@@ -232,7 +233,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
     ...listItem(result.data as DocumentRow),
     currentTaskId,
     canApprove: tasks.some((task) => task.id === currentTaskId && task.assignee_id === profileId && task.task_status === "pending"),
-    attachments: attachments.map((attachment) => attachment.file_name),
+    attachments: attachments.map((attachment) => ({ id: attachment.id, fileName: attachment.file_name })),
     history: tasks.map((task) => ({
       actor: profileName(task),
       action: task.decision ?? task.task_status,

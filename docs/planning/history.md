@@ -13,3 +13,10 @@
 - **完成状态**: 规格 QA 通过，代码质量 QA 通过；已按用户要求在 Task 全绿后完成自动 commit。
 - **验证证据摘要**: migration `supabase/migrations/20260505_0003_document_persistence_rpcs.sql` 已应用；数据库确认 RPC `save_document_draft`、`submit_document_draft`、`withdraw_submitted_document` 存在；`pnpm run typecheck` 通过；`pnpm test` 通过 23 个测试文件 / 112 个测试；gstack + DB 验证保存草稿为 `draft`、提交为 `in_department_review` 且生成 `pending department_review` task、撤回为 `withdrawn` 且 task `withdrawn`。
 - **归档说明**: 本条仅为 Task 9 收口快照；当前批次仍在 `current.md` 中继续推进 Task 10-13，未迁移整个批次。
+
+### Task 10 收口快照
+- [✓] Task 10: 实现两级审批通过、驳回到起草与权限校验的持久化闭环。
+- **commit**: `d62230f feat: persist document approval workflow`
+- **完成状态**: 规格 QA 通过，代码质量 QA 多轮修复后通过；已按用户要求在 Task 全绿后完成自动 commit。
+- **验证证据摘要**: migration `supabase/migrations/20260506_0004_approval_workflow_rpcs.sql`、`supabase/migrations/20260507_0005_document_template_key_fix.sql`、`supabase/migrations/20260508_0006_document_template_key_data_fix.sql`、`supabase/migrations/20260509_0007_approval_task_trigger_fix.sql` 已应用到常驻 Supabase；数据库确认 RPC `approve_document_task(uuid, uuid)` 和 `reject_document_task(uuid, uuid, text)` 存在；主会话真实 API/DB 验证员工提交后进入 `in_department_review` 并生成部门审批 `pending` task，部门主管通过后进入 `in_final_review` 并生成 admin `final_review` pending task，管理员终审通过后文档为 `approved` 且 `current_task_id` 清空，部门主管驳回后文档回 `draft` 且 task 为 `rejected`；`pnpm run typecheck` 通过；`pnpm test` 通过 27 个测试文件 / 137 个测试。
+- **归档说明**: 本条仅为 Task 10 收口快照；当前批次仍在 `current.md` 中继续推进 Task 11-13，未迁移整个批次。

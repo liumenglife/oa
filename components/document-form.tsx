@@ -40,8 +40,8 @@ export function DocumentForm({ error }: DocumentFormProps) {
         </select>
       </label>
       <div className="attachment-placeholder">
-        <strong>附件占位</strong>
-        <p>首批页面仅展示上传区域，真实 Supabase Storage 上传将在附件任务中接入。</p>
+        <strong>附件</strong>
+        <p>保存草稿后进入公文详情页上传附件。</p>
       </div>
       <div className="form-actions">
         <button type="submit">保存草稿</button>

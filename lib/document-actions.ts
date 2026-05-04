@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { createAttachmentDownloadUrl, uploadDocumentAttachment, type AttachmentDownloadResult, type AttachmentMutationResult } from "@/lib/attachment-persistence";
 import { approveDocumentTask, rejectDocumentTask } from "@/lib/approval-persistence";
 import { getCurrentSession } from "@/lib/auth";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument, type DocumentMutationResult } from "@/lib/document-persistence";
@@ -11,6 +12,11 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 function formValue(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
+}
+
+function formFile(formData: FormData, key: string) {
+  const value = formData.get(key);
+  return value instanceof File ? value : new File([], "");
 }
 
 function formUrgency(formData: FormData): DocumentUrgency {
@@ -93,4 +99,19 @@ export async function rejectDocumentTaskAction(formData: FormData): Promise<Docu
     revalidateApprovalViews(result.documentId);
   }
   return result;
+}
+
+export async function uploadDocumentAttachmentAction(formData: FormData): Promise<AttachmentMutationResult> {
+  const profileId = await requireProfileId();
+  const result = await uploadDocumentAttachment(await createSupabaseServerClient(), profileId, formValue(formData, "documentId"), formFile(formData, "file"));
+
+  if (result.ok) {
+    revalidatePath(`/documents/${result.documentId}`);
+  }
+  return result;
+}
+
+export async function createAttachmentDownloadUrlAction(formData: FormData): Promise<AttachmentDownloadResult> {
+  const profileId = await requireProfileId();
+  return createAttachmentDownloadUrl(await createSupabaseServerClient(), profileId, formValue(formData, "attachmentId"));
 }
