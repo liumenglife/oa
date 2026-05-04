@@ -34,3 +34,12 @@
 - **完成状态**: 规格 QA 通过，代码质量 QA 修复后通过；已按用户要求在 Task 全绿后完成自动 commit。
 - **验证证据摘要**: migration `supabase/migrations/20260511_0009_notification_audit_events.sql` 已应用到常驻 Supabase；`pnpm run typecheck` 通过；`pnpm test` 通过 31 个测试文件 / 170 个测试；真实 DB 验证提交后写 `document.draft_saved`、`document.submitted` 审计和“部门主管审批待办”通知，部门主管通过后写 `approval.department_approved` 审计和“行政终审待办”通知，管理员终审通过后写 `approval.final_approved` 审计和“公文已通过”通知。
 - **归档说明**: 本条仅为 Task 12 收口快照；当前批次仍在 `current.md` 中继续推进 Task 13，未迁移整个批次。
+
+### Task 13 / 批次 1 收口快照
+- [✓] Task 13: 完成第 1 批规格级端到端验收与 QA 复审。
+- **commit**: `0e9dd8b test: verify batch one workflow`
+- **完成状态**: Task 13 已完成，最终独立 QA 通过；批次 1 Task 7-13 已全部完成。
+- **最终门禁**: 已串行通过 `pnpm run lint`、`pnpm run typecheck`、`pnpm test` 34 files / 192 tests、`pnpm run test:e2e`、`pnpm run test:e2e:auth`、带本地 Supabase env 的 `pnpm run test:e2e:batch1`。
+- **QA 结论**: 第 1 批规格级端到端验收与 QA 复审通过。
+- **下一步**: 创建面向 `main` 的 PR，不合并，返回 PR 链接和 CI 状态。
+- **归档说明**: 本条仅追加 Task 13 / 批次 1 收口快照；未迁移整个 current 批次，以保留恢复上下文。

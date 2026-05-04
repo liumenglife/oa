@@ -4,10 +4,11 @@
 - [•] 根据 `docs/specifications/oa-mvp-user-requirements.md` 推进 OA 原型系统 MVP 项目开发，先完成可确认的设计规格，再进入实施计划与编码阶段。
 
 ## 2. 成功定义
-- [ ] 用户需求被拆解为边界清晰、可实施、可验证的 MVP 设计规格。
-- [ ] 用户确认设计规格后，形成正式实施计划并按批次推进开发。
+- [✓] 用户需求被拆解为边界清晰、可实施、可验证的 MVP 设计规格。
+- [✓] 用户确认设计规格后，形成正式实施计划并按批次推进开发。
 - [ ] 项目技术底座、核心 OA 流程闭环、基础权限、组织架构、模板、附件与外部接口达到需求文件定义的 MVP 范围。
-- [ ] 每个开发批次均通过对应测试、类型检查、lint 与 QA 审查后收口。
+- [✓] 第 1 批已通过对应测试、类型检查、lint 与 QA 审查后收口。
+- [ ] 后续开发批次均通过对应测试、类型检查、lint 与 QA 审查后收口。
 
 ## 3. 非目标
 - 不实现复杂统计报表与数据大屏。
@@ -20,8 +21,9 @@
 
 ## 4. 当前阶段
 - [✓] 需求分析与架构设计 (Spec & Plan)
-- [•] 核心代码开发
-- [ ] 测试与验证
+- [✓] 第 1 批核心代码开发
+- [✓] 第 1 批测试与验证
+- [•] 收尾 / PR 创建
 
 ## 5. 编码阶段任务清单
 - [✓] Task 1: 建立项目骨架与运行基线。
@@ -36,7 +38,7 @@
 - [✓] Task 10: 实现两级审批通过、驳回到起草与权限校验的持久化闭环。
 - [✓] Task 11: 实现附件上传与下载。
 - [✓] Task 12: 实现站内通知和基础审计事件的持久化验收。
-- [•] Task 13: 完成第 1 批规格级端到端验收与 QA 复审。
+- [✓] Task 13: 完成第 1 批规格级端到端验收与 QA 复审。
 
 ## 6. 子 Agent 执行协议
 - 遇到可以独立完成的编码任务，优先采用 Subagent-Driven Development。
@@ -54,7 +56,7 @@
 - `[•]` 代表正在执行
 
 ## 9. 当前正在做
-- 正在推进 Task 13 第 1 批规格级端到端验收与 QA 复审。
+- 正在收尾第 1 批，下一步创建面向 `main` 的 PR。
 
 ## 10. 已完成里程碑
 - [✓] 已初始化 `docs/planning/current.md`、`docs/planning/history.md`、`docs/planning/decisions.md`。
@@ -89,7 +91,8 @@
 - [✓] Task 10 已完成两级审批通过、驳回到起草与权限校验的持久化闭环；已提交 commit `d62230f feat: persist document approval workflow`；规格 QA 通过，代码质量 QA 多轮修复后通过；migration `supabase/migrations/20260506_0004_approval_workflow_rpcs.sql`、`supabase/migrations/20260507_0005_document_template_key_fix.sql`、`supabase/migrations/20260508_0006_document_template_key_data_fix.sql`、`supabase/migrations/20260509_0007_approval_task_trigger_fix.sql` 已应用到常驻 Supabase；数据库确认 RPC `approve_document_task(uuid, uuid)` 和 `reject_document_task(uuid, uuid, text)` 存在；主会话真实 API/DB 验证员工提交后进入 `in_department_review` 并生成部门审批 `pending` task，部门主管通过后进入 `in_final_review` 并生成 admin `final_review` pending task，管理员终审通过后文档为 `approved` 且 `current_task_id` 清空，部门主管驳回后文档回 `draft` 且 task 为 `rejected`；`pnpm run typecheck` 通过，`pnpm test` 通过 27 个测试文件 / 137 个测试。
 - [✓] Task 11 已完成附件上传与下载；已提交 commit `9008652 feat: add document attachment storage`；规格 QA 通过，代码质量 QA 修复后通过；migration `supabase/migrations/20260510_0008_attachment_storage.sql` 已应用到常驻 Supabase；Storage bucket `oa-attachments` 已确认私有、10MB、MIME 白名单；真实 Storage 验证员工 token 上传 `text/plain` 附件对象成功，写入 `attachments` 记录成功，生成 signed URL 成功，下载 signed URL 返回原内容 `Task 11 attachment verification`；`pnpm run typecheck` 通过，`pnpm test` 通过 28 个测试文件 / 154 个测试。
 - [✓] Task 12 已完成站内通知和基础审计事件的持久化验收；已提交 commit `ebb7180 feat: persist notifications and audit events`；规格 QA 通过，代码质量 QA 修复后通过；migration `supabase/migrations/20260511_0009_notification_audit_events.sql` 已应用到常驻 Supabase；真实 DB 验证提交后写 `document.draft_saved`、`document.submitted` 审计和“部门主管审批待办”通知，部门主管通过后写 `approval.department_approved` 审计和“行政终审待办”通知，管理员终审通过后写 `approval.final_approved` 审计和“公文已通过”通知；`pnpm run typecheck` 通过，`pnpm test` 通过 31 个测试文件 / 170 个测试。
-- [ ] 第 1 批尚未完成规格级端到端验收与 QA 复审。
+- [✓] Task 13 已完成第 1 批规格级端到端验收与 QA 复审；已提交 commit `0e9dd8b test: verify batch one workflow`；最终独立 QA 通过。
+- [✓] 批次 1 Task 7-13 已全部完成；最终门禁已串行通过：`pnpm run lint`、`pnpm run typecheck`、`pnpm test` 34 files / 192 tests、`pnpm run test:e2e`、`pnpm run test:e2e:auth`、带本地 Supabase env 的 `pnpm run test:e2e:batch1`。
 
 ## 11. 当前阻塞
 - 无。
@@ -98,10 +101,10 @@
 - 无。
 
 ## 12.1 后续风险
-- Task 13 规格级端到端验收与 QA 复审需复用常驻 Supabase 真实数据和 gstack 验证第 1 批完整闭环；当前不构成阻塞。
+- 后续批次尚未开始；本次收口不声称后续批次完成。
 
 ## 13. 下一步唯一动作
-- 暂停创建 PR，下一步唯一动作是推进 Task 13 第 1 批规格级端到端验收与 QA 复审；PR 继续暂停，直到 Task 7-13 全部完成或用户明确要求。
+- 创建面向 `main` 的 PR，不合并，返回 PR 链接和 CI 状态。
 
 ## 14. 恢复提示
 - Session 恢复时，请检查此文件的状态，并沿着“当前阶段”与“下一步唯一动作”继续推进。
