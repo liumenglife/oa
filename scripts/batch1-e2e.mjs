@@ -1,6 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { authSmokePages, runGstackE2E } from "./gstack-e2e.mjs";
+import { runGstackE2E } from "./gstack-e2e.mjs";
 
 export const batch1AcceptanceChecks = [
   { id: "real-login", channel: "gstack", description: "使用真实 Supabase Auth 账号登录" },
@@ -31,6 +31,43 @@ export function resolveBatch1Env(env = process.env) {
   return { ...localBatch1Env, ...env };
 }
 
+export const batch1ProtectedPages = [
+  { path: "/documents/new", browserTexts: ["登录 OA MVP"], httpTexts: ["登录 OA MVP", "请先登录", "Authentication Required"] },
+  { path: "/documents/mine", browserTexts: ["请先登录"], httpTexts: ["请先登录", "Authentication Required"] },
+  { path: "/workbench", browserTexts: ["请先登录"], httpTexts: ["请先登录", "Authentication Required"] },
+  { path: "/tasks/todo", browserTexts: ["请先登录"], httpTexts: ["请先登录", "Authentication Required"] },
+  { path: "/tasks/done", browserTexts: ["请先登录"], httpTexts: ["请先登录", "Authentication Required"] },
+];
+
+function pageUrl(url, path) {
+  return new URL(path, url).toString();
+}
+
+export async function verifyBatch1ProtectedPages({
+  pages = batch1ProtectedPages,
+  url = "http://localhost:3000/",
+  fetchUrl = fetch,
+  consoleError = console.error,
+} = {}) {
+  for (const page of pages) {
+    const response = await fetchUrl(pageUrl(url, page.path), { cache: "no-store", redirect: "manual" });
+    const location = response.headers?.get?.("location") ?? "";
+    if ([302, 307].includes(response.status) && location.includes("/login")) {
+      continue;
+    }
+
+    const body = typeof response.text === "function" ? await response.text() : "";
+    if (response.status === 200 && page.httpTexts.some((text) => body.includes(text))) {
+      continue;
+    }
+
+    consoleError(`批次 1 未登录 HTTP 保护页验证失败：${page.path}`);
+    return false;
+  }
+
+  return true;
+}
+
 const profileIds = {
   employee: "20000000-0000-0000-0000-000000000001",
   manager: "20000000-0000-0000-0000-000000000002",
@@ -38,12 +75,47 @@ const profileIds = {
 };
 
 function message(error) {
-  return error instanceof Error ? error.message : error?.message ?? "Supabase 验证失败";
+  const genericMessages = new Set(["", "Error"]);
+  const messages = [];
+  let current = error;
+
+  while (current) {
+    if (current instanceof Error) {
+      if (!genericMessages.has(current.message)) {
+        messages.push(current.message);
+      }
+      current = current.cause;
+      continue;
+    }
+
+    const currentMessage = current?.message;
+    if (!genericMessages.has(currentMessage)) {
+      messages.push(currentMessage);
+    }
+    current = current?.cause;
+  }
+
+  if (messages.length > 0) {
+    return [...new Set(messages)].join("：");
+  }
+  return error instanceof Error ? error.message || "Supabase 验证失败" : error?.message ?? "Supabase 验证失败";
+}
+
+function wrapError(label, error) {
+  throw new Error(`${label}：${message(error)}`);
+}
+
+async function step(label, task) {
+  try {
+    return await task();
+  } catch (error) {
+    wrapError(label, error);
+  }
 }
 
 function assertOk(result, label) {
   if (result.error) {
-    throw new Error(`${label}：${message(result.error)}`);
+    wrapError(label, result.error);
   }
   return result.data;
 }
@@ -51,103 +123,110 @@ function assertOk(result, label) {
 async function signIn(client, email, password) {
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error || !data?.user) {
-    throw new Error(`真实登录失败：${message(error)}`);
+    wrapError("真实登录失败", error);
   }
   return data.user;
 }
 
 async function singleTask(client, documentId, assigneeId) {
-  return assertOk(await client
-    .from("approval_tasks")
-    .select("id")
-    .eq("document_id", documentId)
-    .eq("assignee_id", assigneeId)
-    .single(), "审批待办查询失败");
+  try {
+    return assertOk(await client
+      .from("approval_tasks")
+      .select("id")
+      .eq("document_id", documentId)
+      .eq("assignee_id", assigneeId)
+      .single(), "审批待办查询失败");
+  } catch (error) {
+    wrapError("审批待办查询失败", error);
+  }
 }
 
 async function requireRows(client, table, filterColumn, filterValue, label) {
-  const result = await client.from(table).select("id").eq(filterColumn, filterValue).limit(1);
-  const rows = assertOk(result, label) ?? [];
-  if (rows.length === 0) {
-    throw new Error(`${label}：未找到记录`);
+  try {
+    const result = await client.from(table).select("id").eq(filterColumn, filterValue).limit(1);
+    const rows = assertOk(result, label) ?? [];
+    if (rows.length === 0) {
+      throw new Error(`${label}：未找到记录`);
+    }
+  } catch (error) {
+    wrapError(label, error);
   }
 }
 
 async function uploadAndDownloadAttachment(client, actorProfileId, documentId, fetchUrl) {
   const file = new File(["batch1 attachment"], "batch1.txt", { type: "text/plain" });
   const objectPath = `${documentId}/${actorProfileId}/${Date.now()}-batch1.txt`;
-  assertOk(await client.storage.from("oa-attachments").upload(objectPath, file, { contentType: file.type, upsert: false }), "附件上传失败");
+  try {
+    assertOk(await client.storage.from("oa-attachments").upload(objectPath, file, { contentType: file.type, upsert: false }), "附件上传失败");
 
-  const inserted = assertOk(await client
-    .from("attachments")
-    .insert({
-      bucket: "oa-attachments",
-      content_type: file.type,
-      document_id: documentId,
-      file_name: "batch1.txt",
-      object_path: objectPath,
-      size_bytes: file.size,
-      uploaded_by: actorProfileId,
-    })
-    .select("id,document_id")
-    .single(), "附件元数据写入失败");
+    const inserted = assertOk(await client
+      .from("attachments")
+      .insert({
+        bucket: "oa-attachments",
+        content_type: file.type,
+        document_id: documentId,
+        file_name: "batch1.txt",
+        object_path: objectPath,
+        size_bytes: file.size,
+        uploaded_by: actorProfileId,
+      })
+      .select("id,document_id")
+      .single(), "附件元数据写入失败");
 
-  assertOk(await client.rpc("append_audit_log", {
-    actor_profile_id: actorProfileId,
-    target_document_id: documentId,
-    event_action: "attachment.uploaded",
-    event_details: { attachmentId: inserted.id, fileName: "batch1.txt" },
-  }), "附件审计写入失败");
+    assertOk(await client.rpc("append_audit_log", {
+      actor_profile_id: actorProfileId,
+      target_document_id: documentId,
+      event_action: "attachment.uploaded",
+      event_details: { attachmentId: inserted.id, fileName: "batch1.txt" },
+    }), "附件审计写入失败");
 
-  const attachment = assertOk(await client.from("attachments").select("document_id,bucket,object_path,file_name").eq("id", inserted.id).single(), "附件下载记录查询失败");
-  const signed = assertOk(await client.storage.from(attachment.bucket).createSignedUrl(attachment.object_path, 300, { download: attachment.file_name }), "附件下载链接创建失败");
-  const response = await fetchUrl(signed.signedUrl);
-  if (!response.ok || !(await response.text()).includes("batch1 attachment")) {
-    throw new Error("附件下载内容校验失败");
+    const attachment = assertOk(await client.from("attachments").select("document_id,bucket,object_path,file_name").eq("id", inserted.id).single(), "附件下载记录查询失败");
+    const signed = assertOk(await client.storage.from(attachment.bucket).createSignedUrl(attachment.object_path, 300, { download: attachment.file_name }), "附件下载链接创建失败");
+    const response = await fetchUrl(signed.signedUrl);
+    if (!response.ok || !(await response.text()).includes("batch1 attachment")) {
+      throw new Error("附件下载内容校验失败");
+    }
+  } catch (error) {
+    wrapError("附件上传失败", error);
   }
 }
 
 async function createDepartmentAndUser(adminClient, serviceClient, env) {
   await signIn(adminClient, env.OA_E2E_ADMIN_EMAIL, env.OA_E2E_ADMIN_PASSWORD);
   const suffix = Date.now();
-  const department = assertOk(await adminClient
+  const department = await step("管理员创建部门失败", async () => assertOk(await adminClient
     .from("departments")
     .insert({ name: `批次 1 验收部门 ${suffix}` })
     .select("id")
-    .single(), "管理员创建部门失败");
+    .single(), "管理员创建部门失败"));
 
   const email = `batch1-${suffix}@example.com`;
-  const created = assertOk(await serviceClient.auth.admin.createUser({
+  const created = await step("管理员创建 Auth 用户失败", async () => assertOk(await serviceClient.auth.admin.createUser({
     email,
     password: "password123",
     email_confirm: true,
     user_metadata: { name: "批次 1 验收用户" },
-  }), "管理员创建 Auth 用户失败");
+  }), "管理员创建 Auth 用户失败"));
   const profileId = created.user?.id;
   if (!profileId) {
-    throw new Error("管理员创建 Auth 用户未返回 user id");
+    throw new Error("管理员创建 Auth 用户失败：未返回 user id");
   }
 
-  try {
-    assertOk(await serviceClient
-      .from("profiles")
-      .insert({ id: profileId, user_id: profileId, email, name: "批次 1 验收用户", department_id: department.id, status: "active" })
-      .select("id")
-      .single(), "管理员创建 profile 失败");
-    const role = assertOk(await adminClient
-      .from("roles")
-      .select("id")
-      .eq("key", "employee")
-      .single(), "管理员查询角色失败");
-    assertOk(await adminClient.rpc("admin_update_user_assignment", {
-      profile_id: profileId,
-      department_id: department.id,
-      role_id: role.id,
-    }), "管理员分配角色失败");
-  } catch (error) {
-    await serviceClient.auth.admin.deleteUser(profileId);
-    throw error;
-  }
+  await step("管理员创建 profile 失败", async () => assertOk(await serviceClient
+    .from("profiles")
+    .insert({ id: profileId, user_id: profileId, email, name: "批次 1 验收用户", department_id: department.id, status: "active" })
+    .select("id")
+    .single(), "管理员创建 profile 失败"));
+  const role = await step("管理员查询角色失败", async () => assertOk(await adminClient
+    .from("roles")
+    .select("id")
+    .eq("key", "employee")
+    .single(), "管理员查询角色失败"));
+  await step("管理员分配角色失败", async () => assertOk(await adminClient.rpc("admin_update_user_assignment", {
+    profile_id: profileId,
+    department_id: department.id,
+    role_id: role.id,
+  }), "管理员分配角色失败"));
 }
 
 export async function runSupabaseBatch1Checks({
@@ -204,15 +283,16 @@ export async function runSupabaseBatch1Checks({
 }
 
 export async function runBatch1E2E(options = {}) {
+  if (!(await verifyBatch1ProtectedPages(options))) {
+    return 1;
+  }
+
   const result = await runGstackE2E({
     ...options,
     pages: [
-      ...authSmokePages,
+      { path: "/", texts: ["通用公文闭环工作台"] },
       { path: "/login", texts: ["登录 OA MVP"] },
-      { path: "/workbench", texts: ["请先登录", "前往登录页"], unauthenticated: true },
-      { path: "/documents/new", texts: ["登录 OA MVP"], unauthenticated: true },
-      { path: "/tasks/todo", texts: ["请先登录", "前往登录页"], unauthenticated: true },
-      { path: "/tasks/done", texts: ["请先登录", "前往登录页"], unauthenticated: true },
+      ...batch1ProtectedPages.map((page) => ({ path: page.path, texts: page.browserTexts, unauthenticated: true })),
     ],
   });
 

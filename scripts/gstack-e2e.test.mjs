@@ -499,10 +499,83 @@ describe("runGstackE2E", () => {
 
   it("auth smoke uses real protected pages and unauthenticated guard copy", () => {
     expect(authSmokePages).toEqual([
-      { path: "/documents/new", texts: ["登录 OA MVP"], unauthenticated: true },
-      { path: "/documents/mine", texts: ["请先登录", "前往登录页"], unauthenticated: true },
-      { path: "/tasks/todo", texts: ["请先登录", "前往登录页"], unauthenticated: true },
+      {
+        path: "/documents/new",
+        texts: ["登录 OA MVP"],
+        browserTexts: [["登录 OA MVP"]],
+        unauthenticated: true,
+      },
+      {
+        path: "/documents/mine",
+        texts: ["请先登录", "前往登录页"],
+        browserTexts: [
+          ["请先登录", "前往登录页"],
+          ["登录 OA MVP"],
+        ],
+        unauthenticated: true,
+      },
+      {
+        path: "/tasks/todo",
+        texts: ["请先登录", "前往登录页"],
+        browserTexts: [
+          ["请先登录", "前往登录页"],
+          ["登录 OA MVP"],
+        ],
+        unauthenticated: true,
+      },
     ]);
+  });
+
+  it("auth smoke accepts the login page copy when a protected page redirects in the browser", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValue({ status: 307, headers: { get: () => "/login" }, text: () => Promise.resolve("") });
+    const execFileSync = vi.fn((_, args) => {
+      if (args[0] === "text" || args[0] === "snapshot") {
+        return "登录 OA MVP";
+      }
+      if (args[0] === "console") {
+        return "";
+      }
+
+      return "";
+    });
+
+    await expect(
+      runGstackE2E({
+        browse: "/tmp/fake-browse",
+        existsSync: () => true,
+        execFileSync,
+        fetch,
+        pages: authSmokePages,
+        sleep: () => Promise.resolve(),
+      }),
+    ).resolves.toBe(0);
+  });
+
+  it("prints unexpected top-level errors instead of returning a silent failure", async () => {
+    const consoleError = vi.fn();
+
+    const result = runGstackE2E({
+      browse: "/tmp/fake-browse",
+      existsSync: () => true,
+      execFileSync: vi.fn(),
+      consoleError,
+      fetch: vi
+        .fn()
+        .mockResolvedValueOnce({ ok: true })
+        .mockResolvedValue({
+          status: 200,
+          headers: { get: () => "" },
+          text: () => Promise.reject(new Error("response body read failed")),
+        }),
+      pages: [{ path: "/documents/mine", texts: ["请先登录", "前往登录页"], unauthenticated: true }],
+      sleep: () => Promise.resolve(),
+    });
+
+    await expect(result).resolves.toBe(1);
+    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("response body read failed"));
   });
 
   it("prints gstack command output when a browser step fails", async () => {

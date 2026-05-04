@@ -189,7 +189,7 @@ export async function listMyDocuments(client: DocumentQueryClient, profileId: st
 export async function listTodoApprovalTasks(client: DocumentQueryClient, profileId: string) {
   const rows = await readRows<ApprovalTaskListRow>(
     query(client.from("approval_tasks"))
-      .select("id,document_id,step_key,task_status,created_at,documents(id,title,urgency,status,current_step,profiles(name))")
+      .select("id,document_id,step_key,task_status,created_at,documents!approval_tasks_document_id_fkey(id,title,urgency,status,current_step,profiles(name))")
       .eq("assignee_id", profileId)
       .eq("task_status", "pending")
       .order("created_at", { ascending: false }),
@@ -201,7 +201,7 @@ export async function listTodoApprovalTasks(client: DocumentQueryClient, profile
 export async function listDoneApprovalTasks(client: DocumentQueryClient, profileId: string) {
   const rows = await readRows<ApprovalTaskListRow>(
     query(client.from("approval_tasks"))
-      .select("id,document_id,step_key,task_status,decision,acted_at,documents(id,title,urgency,status,current_step,profiles(name))")
+      .select("id,document_id,step_key,task_status,decision,acted_at,documents!approval_tasks_document_id_fkey(id,title,urgency,status,current_step,profiles(name))")
       .eq("assignee_id", profileId)
       .in("task_status", ["approved", "rejected"])
       .order("acted_at", { ascending: false }),

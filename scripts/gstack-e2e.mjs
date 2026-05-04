@@ -11,9 +11,25 @@ const smokePages = [
   { path: "/login", texts: ["登录 OA MVP"] },
 ];
 export const authSmokePages = [
-  { path: "/documents/new", texts: ["登录 OA MVP"], unauthenticated: true },
-  { path: "/documents/mine", texts: ["请先登录", "前往登录页"], unauthenticated: true },
-  { path: "/tasks/todo", texts: ["请先登录", "前往登录页"], unauthenticated: true },
+  { path: "/documents/new", texts: ["登录 OA MVP"], browserTexts: [["登录 OA MVP"]], unauthenticated: true },
+  {
+    path: "/documents/mine",
+    texts: ["请先登录", "前往登录页"],
+    browserTexts: [
+      ["请先登录", "前往登录页"],
+      ["登录 OA MVP"],
+    ],
+    unauthenticated: true,
+  },
+  {
+    path: "/tasks/todo",
+    texts: ["请先登录", "前往登录页"],
+    browserTexts: [
+      ["请先登录", "前往登录页"],
+      ["登录 OA MVP"],
+    ],
+    unauthenticated: true,
+  },
 ];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -74,16 +90,21 @@ export async function runGstackE2E({
     return false;
   }
 
-  async function waitForText(expectedText, currentUrl) {
+  async function waitForTextGroup(textGroups, currentUrl) {
     const deadline = Date.now() + 30_000;
     let lastError;
+    let emptyReads = 0;
 
     while (Date.now() < deadline) {
       try {
         const snapshot = run(["snapshot"], { silent: true });
         const text = run(["text"], { silent: true });
-        if (`${snapshot}\n${text}`.includes(expectedText)) {
+        const pageText = `${snapshot}\n${text}`;
+        if (textGroups.some((textGroup) => textGroup.every((expectedText) => pageText.includes(expectedText)))) {
           return true;
+        }
+        if (!pageText.trim() && currentUrl && ++emptyReads % 3 === 0) {
+          run(["goto", currentUrl], { silent: true });
         }
       } catch (error) {
         lastError = error;
@@ -102,7 +123,7 @@ export async function runGstackE2E({
     if (lastError) {
       consoleError(`gstack E2E 页面读取在重试后仍失败：${commandOutput(lastError)}`);
     }
-    consoleError(`gstack E2E 未找到页面关键文字：${expectedText}`);
+    consoleError(`gstack E2E 未找到页面关键文字组合：${textGroups.map((textGroup) => textGroup.join(" + ")).join(" 或 ")}`);
     return false;
   }
 
@@ -173,16 +194,16 @@ export async function runGstackE2E({
       const currentUrl = pageUrl(page.path);
       run(["console", "--clear"]);
       run(["goto", currentUrl]);
-      for (const text of page.texts) {
-        if (!(await waitForText(text, currentUrl))) {
-          return 1;
-        }
+      const browserTextGroups = page.browserTexts ?? page.texts.map((text) => [text]);
+      if (!(await waitForTextGroup(browserTextGroups, currentUrl))) {
+        return 1;
       }
       if (!checkConsoleErrors()) {
         return 1;
       }
     }
-  } catch {
+  } catch (error) {
+    consoleError(`gstack E2E 运行异常：${commandOutput(error)}`);
     return 1;
   }
 

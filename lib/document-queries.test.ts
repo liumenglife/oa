@@ -95,6 +95,9 @@ describe("document queries", () => {
     ]);
 
     expect(client.from).toHaveBeenCalledWith("approval_tasks");
+    expect(tasks.select).toHaveBeenCalledWith(
+      "id,document_id,step_key,task_status,created_at,documents!approval_tasks_document_id_fkey(id,title,urgency,status,current_step,profiles(name))",
+    );
     expect(tasks.eq).toHaveBeenCalledWith("assignee_id", "profile-manager");
     expect(tasks.eq).toHaveBeenCalledWith("task_status", "pending");
   });
@@ -136,6 +139,9 @@ describe("document queries", () => {
     ]);
 
     expect(tasks.eq).toHaveBeenCalledWith("assignee_id", "profile-admin");
+    expect(tasks.select).toHaveBeenCalledWith(
+      "id,document_id,step_key,task_status,decision,acted_at,documents!approval_tasks_document_id_fkey(id,title,urgency,status,current_step,profiles(name))",
+    );
     expect(tasks.in).toHaveBeenCalledWith("task_status", ["approved", "rejected"]);
   });
 });
