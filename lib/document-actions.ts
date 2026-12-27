@@ -32,6 +32,7 @@ import {
 } from "@/lib/bpm/free-flow";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument, type DocumentMutationResult } from "@/lib/document-persistence";
 import type { DocumentUrgency } from "@/lib/documents";
+import { hasPermission } from "@/lib/permissions";
 import { isRichTextEmpty, normalizeRichTextForStorage } from "@/lib/rich-text";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -77,7 +78,14 @@ function revalidateApprovalViews(documentId?: string) {
 }
 
 export async function saveDocumentDraftAction(formData: FormData): Promise<DocumentMutationResult> {
-  const profileId = await requireProfileId();
+  const session = await getCurrentSession();
+  if (!session.user) {
+    redirect("/login");
+  }
+  if (!hasPermission(session.user, "document:create")) {
+    return { ok: false, error: "当前账号缺少创建公文权限（document:create）" };
+  }
+  const profileId = session.user.id;
   const templateKey = formValue(formData, "templateKey");
   const rawFormDataJson = formValue(formData, "formDataJson");
   const rawFreeFlowJson = formValue(formData, "freeFlowPlanJson");

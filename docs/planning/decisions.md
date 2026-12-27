@@ -88,3 +88,24 @@
 - **决策内容**：日常开发默认使用 `pnpm dev` 和本机 `http://localhost:3000` 热更新；默认验证为 `pnpm run typecheck`、`pnpm test` 和必要的 gstack 页面验证。除 PR 前、上线前、修改构建/路由/入口/依赖/环境变量/框架配置/server-client 边界或用户明确要求外，不运行 `pnpm run build`。Docker 和完整 Supabase local stack 不是完全禁用；需要真实 Auth/DB/Storage 验收时允许启动一次并常驻复用，禁止每次测试或 QA 反复 build、up/down、stop/prune，避免重复创建、重启和清理造成资源浪费。
 - **决策原因**：频繁 build、Docker build 和 Supabase 大栈启动会显著拖慢反馈并制造大量 Docker 镜像、容器、volume 与 build cache；开发期更需要快速热更新和轻量验证，最终由 PR/上线门禁兜底。
 - **影响范围**：日常开发入口、子 Agent 验证命令、gstack 验证目标、Docker/Supabase 常驻复用边界、磁盘清理策略和 PR/上线门禁。
+
+
+### [2026-12-27] 18. 升级第 2～3 批为企业级 BPM 有向图底座 + 通用公文自由流 + 门户发布体系
+- **决策内容**：采用蓝凌 EKP / LBPM 范式，统一「串行 / 并行 / 会签」标准术语；使用 `@xyflow/react` 图形化拖拽连线画布配置固定流程模板；同时为「通用 OA 公文」启用自由流模式（起草人自选审批链与抄送，勾选发布后自动衔接 OA 管理员「确认发布」节点），并配套精简企业门户首页 `/home` 与组织树祖先路径可见性隔离。
+- **决策原因**：兼顾标准业务流程（采购/请假/财务）的规范性与通用公文流转的灵活性，同时实现审批通过即正式发布至集团/子公司门户的完整闭环。
+- **影响范围**：数据库迁移 `0015`～`0020`、`lib/bpm/`、`lib/portal.ts`、`/admin/workflows`、`/admin/publish`、`/home`、`/portal/[id]`。
+
+### [2026-12-27] 19. 采用 GB/T 9704 国标红头文件版式与全链路 TipTap Word 所见即所得编辑
+- **决策内容**：红头文件严格遵循 GB/T 9704 党政机关公文格式（A4 纸面、居中红头文头、上粗下细双红线、居右空一字发文字号、二号居中标题、顶格主送机关、三号仿宋首行缩进正文与表格、悬挂附件、右空四字居中落款、版记双横线与页码），并在编辑态即实现 1:1 套红纸面所见即所得、提交失败原地留值与下架保留内容编辑重发。
+- **决策原因**：满足真实企业红头文件排版与打印标准，消除编辑与预览割裂及误操作丢失内容风险。
+- **影响范围**：数据库迁移 `0021`～`0022`、`lib/rich-text.ts`、`components/word-rich-editor.tsx`、`components/portal-publish-editor.tsx`、`/portal/[id]`。
+
+### [2026-12-27] 20. `oa-app` 切换为低内存预编译生产模式与单请求客户端复用
+- **决策内容**：本地 Docker 中 `oa-app` 从 `next dev` + `WATCHPACK_POLLING` 切换为预编译生产模式 `next start`（堆上限 512 MB），代码更新后统一通过 `pnpm run app:rebuild` 重建刷新，并在 `lib/supabase/server.ts` 使用 React `cache()` 复用单请求 Supabase 客户端。严禁在 `oa-app` 中恢复 `next dev` 或 `--turbopack`，也严禁操作宿主机其他项目的容器。
+- **决策原因**：`next dev` 跨外置盘轮询导致内存飙升至 1.93 GiB 并引发宿主机 Swap 抖动与页面超时；生产模式将页面响应稳定在 53～190 ms 且常驻内存降至 ~220 MiB。
+- **影响范围**：`docker-compose.yml`、`package.json`、`lib/supabase/server.ts`、`next.config.ts` 及日常验证流程。
+
+### [2026-12-27] 21. 第 4 批开放接口与第 5 批细粒度 RBAC / 审计治理收官
+- **决策内容**：外部集成接口统一采用 API Key SHA-256 哈希存储、`Idempotency-Key` 幂等重放与异载荷 409 冲突拦截、终审 HMAC-SHA256 Webhook 签名回调；治理阶段补齐 10 项细粒度 RBAC 权限点并在数据库 RLS + RPC + Next.js 会话/菜单/页面/Server Action 全链路生效，同时上线 `/admin/audit` 审计日志中心（含登录退出审计与防 CSV 注入导出）与全站列表多维检索筛选。
+- **决策原因**：确保 OA 系统对外可安全集成、对内可按职责最小权限分权治理并满足操作全链路可追溯要求。
+- **影响范围**：数据库迁移 `0023`～`0024`、`lib/integrations/`、`lib/permissions.ts`、`lib/auth.ts`、`lib/audit-queries.ts`、`lib/list-filters.ts`、`/admin/integrations`、`/admin/audit` 及全站办公列表页。

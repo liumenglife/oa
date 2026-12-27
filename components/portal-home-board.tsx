@@ -6,6 +6,7 @@ import { documentStatusLabels } from "@/lib/approval";
 import { publishCategoryLabels, type PublishCategory } from "@/lib/bpm/free-flow";
 import type { CcDocumentItem } from "@/lib/cc-remind";
 import type { ApprovalTaskListItem, DocumentListItem } from "@/lib/document-queries";
+import { filterPortalArticlesByCriteria } from "@/lib/list-filters";
 import type { PublishedArticleSummary } from "@/lib/portal";
 
 type ArticleTab = "all" | PublishCategory;
@@ -39,6 +40,7 @@ export function PortalHomeBoard({
   draftDocuments,
 }: PortalHomeBoardProps) {
   const [articleTab, setArticleTab] = useState<ArticleTab>("all");
+  const [articleKeyword, setArticleKeyword] = useState("");
   const [officeTab, setOfficeTab] = useState<OfficeTab>("todo");
 
   const unreadCcCount = useMemo(
@@ -46,10 +48,14 @@ export function PortalHomeBoard({
     [ccDocuments],
   );
 
-  const filteredArticles = useMemo(() => {
-    if (articleTab === "all") return articles;
-    return articles.filter((a) => a.category === articleTab);
-  }, [articleTab, articles]);
+  const filteredArticles = useMemo(
+    () =>
+      filterPortalArticlesByCriteria(articles, {
+        category: articleTab,
+        keyword: articleKeyword,
+      }),
+    [articleTab, articleKeyword, articles],
+  );
 
   const featuredArticle = filteredArticles[0] ?? null;
   const listArticles = filteredArticles.slice(1, 9);
@@ -90,6 +96,24 @@ export function PortalHomeBoard({
           </div>
 
           <div className="portal-card-actions">
+            <div className="portal-search-box">
+              <input
+                type="search"
+                value={articleKeyword}
+                onChange={(e) => setArticleKeyword(e.target.value)}
+                placeholder="检索标题、文号或部门"
+                aria-label="检索门户发文"
+              />
+              {articleKeyword ? (
+                <button
+                  type="button"
+                  className="portal-search-clear"
+                  onClick={() => setArticleKeyword("")}
+                >
+                  清除
+                </button>
+              ) : null}
+            </div>
             {isAdmin ? (
               <Link className="text-action" href="/admin/publish">
                 + 快速发布
@@ -101,9 +125,19 @@ export function PortalHomeBoard({
         {filteredArticles.length === 0 ? (
           <div className="portal-empty-box">
             <p className="empty-state">
-              当前栏目暂无面向您所在组织发布的正式发文或通知。
+              {articleKeyword
+                ? `未找到包含「${articleKeyword}」的门户发文，请尝试更换关键词。`
+                : "当前栏目暂无面向您所在组织发布的正式发文或通知。"}
             </p>
-            {isAdmin ? (
+            {articleKeyword ? (
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => setArticleKeyword("")}
+              >
+                清空检索词
+              </button>
+            ) : isAdmin ? (
               <Link className="inline-action-btn" href="/admin/publish">
                 立即发布首条门户信息
               </Link>

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth";
 import type { BpmWorkflowGraph } from "@/lib/bpm/types";
+import { hasPermission } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   validateWorkflowTemplatePayload,
@@ -21,8 +22,8 @@ async function requireAdmin() {
   if (!session.user) {
     redirect("/login");
   }
-  if (session.user.role !== "admin") {
-    throw new Error("仅行政管理员可执行流程配置操作");
+  if (!hasPermission(session.user, "admin:manage_workflows")) {
+    throw new Error("缺少流程模板设计权限，无法执行流程配置操作");
   }
   return session.user;
 }

@@ -9,6 +9,7 @@ import {
   sendTestWebhookForClient,
 } from "@/lib/integrations/webhooks";
 import { validateHttpCallbackUrl } from "@/lib/integrations/workflows";
+import { hasPermission } from "@/lib/permissions";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 export type CreateApiClientResult =
@@ -57,8 +58,8 @@ async function requireAdmin() {
   if (!session.user) {
     redirect("/login");
   }
-  if (session.user.role !== "admin") {
-    throw new Error("仅 OA 管理员可管理开放接口与外部集成");
+  if (!hasPermission(session.user, "admin:manage_integrations")) {
+    throw new Error("缺少开放接口管理权限，无法执行该操作");
   }
   return session.user;
 }

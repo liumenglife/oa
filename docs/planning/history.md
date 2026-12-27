@@ -1,45 +1,37 @@
 # 历史任务归档 (Task History)
 
 ## 1. 归档规则
-- 这里保存所有已经从 current.md 迁移出来的任务批次。
-- 每个批次都要保留原始状态，至少包含 `[✓]`、`[•]` 和 `[ ]` 标记。
-- 不要把历史批次继续留在 current.md。
+- 本文件保存已交付并合并至 `main` 的全部批次里程碑与验证摘要。
+- 保持 Superpowers Todo 风格：`[✓]` 完成，`[•]` 进行中，`[ ]` 未开始。
 
-## 2. 历史批次
+## 2. 已完成批次归档
 
-### Task 9 收口快照
-- [✓] Task 9: 实现公文草稿保存、提交与审批前撤回的持久化闭环。
-- **commit**: `e12b809 feat: persist auth admin and document draft flow`
-- **完成状态**: 规格 QA 通过，代码质量 QA 通过；已按用户要求在 Task 全绿后完成自动 commit。
-- **验证证据摘要**: migration `supabase/migrations/20260505_0003_document_persistence_rpcs.sql` 已应用；数据库确认 RPC `save_document_draft`、`submit_document_draft`、`withdraw_submitted_document` 存在；`pnpm run typecheck` 通过；`pnpm test` 通过 23 个测试文件 / 112 个测试；gstack + DB 验证保存草稿为 `draft`、提交为 `in_department_review` 且生成 `pending department_review` task、撤回为 `withdrawn` 且 task `withdrawn`。
-- **归档说明**: 本条仅为 Task 9 收口快照；当前批次仍在 `current.md` 中继续推进 Task 10-13，未迁移整个批次。
+### 第 1 批：最小可运行 OA 闭环（PR #1～#18）
+- [✓] Task 1～6：项目骨架、数据库初始 Schema 与 RLS、认证与基础导航、通用公文表单、演示工作台与测试体系。
+- [✓] Task 7：真实 Supabase Auth 登录与退出流程。
+- [✓] Task 8：组织架构、用户管理、角色权限基础后台与原子 RPC（迁移 `0002`）。
+- [✓] Task 9：公文草稿保存、提交与审批前撤回持久化闭环（迁移 `0003`、`0005`、`0006`）。
+- [✓] Task 10：两级审批通过、驳回到起草与权限校验持久化闭环（迁移 `0004`、`0007`、`0013`、`0014`）。
+- [✓] Task 11：私有 Storage 附件上传、签名下载与删除策略（迁移 `0008`、`0011`、`0012`）。
+- [✓] Task 12～13：站内通知、基础审计落库与第 1 批规格级全分支补充验收（迁移 `0009`、`0010`）。
 
-### Task 10 收口快照
-- [✓] Task 10: 实现两级审批通过、驳回到起草与权限校验的持久化闭环。
-- **commit**: `d62230f feat: persist document approval workflow`
-- **完成状态**: 规格 QA 通过，代码质量 QA 多轮修复后通过；已按用户要求在 Task 全绿后完成自动 commit。
-- **验证证据摘要**: migration `supabase/migrations/20260506_0004_approval_workflow_rpcs.sql`、`supabase/migrations/20260507_0005_document_template_key_fix.sql`、`supabase/migrations/20260508_0006_document_template_key_data_fix.sql`、`supabase/migrations/20260509_0007_approval_task_trigger_fix.sql` 已应用到常驻 Supabase；数据库确认 RPC `approve_document_task(uuid, uuid)` 和 `reject_document_task(uuid, uuid, text)` 存在；主会话真实 API/DB 验证员工提交后进入 `in_department_review` 并生成部门审批 `pending` task，部门主管通过后进入 `in_final_review` 并生成 admin `final_review` pending task，管理员终审通过后文档为 `approved` 且 `current_task_id` 清空，部门主管驳回后文档回 `draft` 且 task 为 `rejected`；`pnpm run typecheck` 通过；`pnpm test` 通过 27 个测试文件 / 137 个测试。
-- **归档说明**: 本条仅为 Task 10 收口快照；当前批次仍在 `current.md` 中继续推进 Task 11-13，未迁移整个批次。
+### 第 2 批：企业级 BPM 引擎底座与高级流转（PR #19～#27）
+- [✓] PR 1（PR #23～#24）：可配置无限层级组织树（机构/公司 + 部门）、岗位 `org_positions`、人员直属领导 `direct_manager_id`、账号启停双重拦截、密码重置与自定义业务角色线，修复过期会话刷新浮层（迁移 `0015`）。
+- [✓] PR 2（PR #25）：BPM 运行态底座（`workflow_instances`、`workflow_node_runs`、`document_cc_recipients`、`document_reminders`），支持组织树动态寻人、条件求值器、串行 / 并行 / 会签 / 条件分支 / 并行汇合 / 自动抄送与全生命周期流程轨迹（迁移 `0016`）。
+- [✓] PR 3（PR #26）：基于 `@xyflow/react` 的图形化拖拽连线 BPM 流程设计中心 `/admin/workflows`，内置多套业务表单模板（通用公文、采购申请、请假审批、财务审核）与动态表单渲染（迁移 `0017`）。
+- [✓] PR 4（PR #27）：审批转办/委派与退回任意历史已完成节点/退回起草节点（迁移 `0018`）。
+- [✓] PR 5（PR #27）：手动追加抄送、「抄送我的」已阅/未阅列表与严格 12 小时冷却催办机制（迁移 `0019`）。
 
-### Task 11 收口快照
-- [✓] Task 11: 实现附件上传与下载。
-- **commit**: `9008652 feat: add document attachment storage`
-- **完成状态**: 规格 QA 通过，代码质量 QA 修复后通过；已按用户要求在 Task 全绿后完成自动 commit。
-- **验证证据摘要**: migration `supabase/migrations/20260510_0008_attachment_storage.sql` 已应用到常驻 Supabase；Storage bucket `oa-attachments` 已确认私有、10MB、MIME 白名单；真实 Storage 验证员工 token 上传 `text/plain` 附件对象成功，写入 `attachments` 记录成功，生成 signed URL 成功，下载 signed URL 返回原内容 `Task 11 attachment verification`；`pnpm run typecheck` 通过；`pnpm test` 通过 28 个测试文件 / 154 个测试。
-- **归档说明**: 本条仅为 Task 11 收口快照；当前批次仍在 `current.md` 中继续推进 Task 12-13，未迁移整个批次。
+### 第 3 批：通用公文自由流、企业门户首页、GB/T 9704 国标红头文件与性能减负（PR #28～#35）
+- [✓] 通用 OA 公文自由流与企业门户（PR #28～#31）：起草人自由编排串行/会签节点、抄送人及发布选项；勾选发布自动路由至 OA 管理员「确认发布」节点；上线企业门户首页 `/home`、信息发布后台 `/admin/publish`、文章阅读页 `/portal/[id]` 与基于组织树祖先路径的集团/子公司可见性 RLS（迁移 `0020`）。
+- [✓] GB/T 9704 国标红头文件与全链路 Word 所见即所得编辑器（PR #32）：接入 TipTap v3 Word 风格富文本编辑器（支持仿宋/宋体/黑体/楷体、国标字号、红字、首行缩进两字、表格、公文范本）与标准 A4 套红双红线/落款/版记/打印版式（迁移 `0021`）。
+- [✓] 编辑态实时红头 A4 纸面所见即所得、失败留值与下架编辑重发（PR #33）：未发布前编辑态即可直接呈现 1:1 套红纸面并双向编辑；客户端异步提交确保失败原地报错零丢值；下架后保留原文与套红要素，一键编辑修订并重新发布（迁移 `0022`）。
+- [✓] 门户视觉微调与 OA 自身减负提速（PR #34～#35）：消除红头头条卡标签重复；`oa-app` 切换为低内存预编译生产模式 `next start` 并增加 React `cache()` 复用单请求 Supabase 客户端，页面打开耗时稳定 53～190 ms，常驻内存由 1.93 GiB 降至 ~220 MiB。
 
-### Task 12 收口快照
-- [✓] Task 12: 实现站内通知和基础审计事件的持久化验收。
-- **commit**: `ebb7180 feat: persist notifications and audit events`
-- **完成状态**: 规格 QA 通过，代码质量 QA 修复后通过；已按用户要求在 Task 全绿后完成自动 commit。
-- **验证证据摘要**: migration `supabase/migrations/20260511_0009_notification_audit_events.sql` 已应用到常驻 Supabase；`pnpm run typecheck` 通过；`pnpm test` 通过 31 个测试文件 / 170 个测试；真实 DB 验证提交后写 `document.draft_saved`、`document.submitted` 审计和“部门主管审批待办”通知，部门主管通过后写 `approval.department_approved` 审计和“行政终审待办”通知，管理员终审通过后写 `approval.final_approved` 审计和“公文已通过”通知。
-- **归档说明**: 本条仅为 Task 12 收口快照；当前批次仍在 `current.md` 中继续推进 Task 13，未迁移整个批次。
+### 第 4 批：开放接口与外部系统集成（PR #36）
+- [✓] 开放 REST API 与终审 Webhook 回调（PR #36）：新增外部应用管理、SHA-256 哈希 API Key 鉴权（Bearer / `X-OA-API-Key`）、`Idempotency-Key` 幂等防重试（异载荷 409）、JSON Base64 / `multipart/form-data` 附件接入、按应用隔离状态查询（`POST /api/v1/workflows`、`GET /api/v1/workflows/[id]`）、终审 HMAC-SHA256 签名 Webhook 自动重试与 `/admin/integrations` 管理后台（迁移 `0023`）。
 
-### Task 13 / 批次 1 收口快照
-- [✓] Task 13: 完成第 1 批规格级端到端验收与 QA 复审。
-- **commit**: `0e9dd8b test: verify batch one workflow`
-- **完成状态**: Task 13 已完成，最终独立 QA 通过；批次 1 Task 7-13 已全部完成。
-- **最终门禁**: 已串行通过 `pnpm run lint`、`pnpm run typecheck`、`pnpm test` 34 files / 192 tests、`pnpm run test:e2e`、`pnpm run test:e2e:auth`、带本地 Supabase env 的 `pnpm run test:e2e:batch1`。
-- **QA 结论**: 第 1 批规格级端到端验收与 QA 复审通过。
-- **下一步**: 创建面向 `main` 的 PR，不合并，返回 PR 链接和 CI 状态。
-- **归档说明**: 本条仅追加 Task 13 / 批次 1 收口快照；未迁移整个 current 批次，以保留恢复上下文。
+### 第 5 批：治理与体验补全（收官批次）
+- [✓] 细粒度 RBAC 权限点全链路落地：补齐 10 项系统与业务权限点、`current_user_has_permission` 函数与配套 RLS 策略，实现菜单、页面、Server Actions 与数据库的纵深细粒度权限控制（迁移 `0024`）。
+- [✓] 审计日志中心 `/admin/audit` 与 CSV 导出：补齐登录/退出与组织/用户/角色变更审计落库，上线多维筛选、服务端分页、详情展开与 UTF-8 BOM 防公式注入 CSV 导出（`GET /api/admin/audit/export`）。
+- [✓] 公文列表与门户发文全局检索筛选：为我发起的、待办、已办、抄送我的、草稿箱、门户首页 `/home` 与信息发布 `/admin/publish` 全面接入多维关键词与条件筛选。

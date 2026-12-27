@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { FilterableCcDocumentsList } from "@/components/filterable-document-list";
 import { Sidebar } from "@/components/sidebar";
-import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
 import { listCcDocuments } from "@/lib/cc-remind";
 import { markDocumentCcReadAction } from "@/lib/document-actions";
-import { documentUrgencyLabel } from "@/lib/document-queries";
+import { loadDocumentTemplateMap } from "@/lib/document-queries";
 import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -30,7 +30,12 @@ export default async function CcDocumentsPage({ searchParams }: CcDocumentsPageP
     );
   }
 
-  const items = await listCcDocuments(await createSupabaseServerClient(), session.user.id);
+  const supabase = await createSupabaseServerClient();
+  const items = await listCcDocuments(supabase, session.user.id);
+  const templateMap = await loadDocumentTemplateMap(
+    supabase,
+    items.map((item) => item.documentId),
+  );
   const unreadCount = items.filter((item) => !item.read).length;
 
   const handleMarkRead = async (formData: FormData) => {
@@ -72,48 +77,11 @@ export default async function CcDocumentsPage({ searchParams }: CcDocumentsPageP
           </p>
         ) : null}
 
-        <ul className="item-list">
-          {items.map((item) => (
-            <li key={item.id}>
-              <strong>
-                <Link className="item-title-link" href={`/documents/${item.documentId}`}>
-                  {item.title}
-                </Link>
-              </strong>
-              <div className="item-meta-row">
-                <span className={item.read ? "badge badge-neutral" : "badge badge-warning"}>
-                  {item.read ? "已阅" : "未阅"}
-                </span>
-                <span className="badge badge-neutral">
-                  {item.source === "workflow" ? "流程自动抄送" : "手动抄送"}
-                </span>
-                <span className="badge badge-accent">{documentStatusLabels[item.status]}</span>
-                <span className="badge badge-neutral">{item.currentStep}</span>
-                <span className="badge badge-neutral">{documentUrgencyLabel(item.urgency)}</span>
-              </div>
-              <small>
-                发起人：{item.creatorName} · 抄送时间：{item.createdAt}
-              </small>
-              <div className="form-actions">
-                <Link className="text-action" href={`/documents/${item.documentId}`}>
-                  查看只读详情
-                </Link>
-                {!item.read ? (
-                  <form action={handleMarkRead}>
-                    <input type="hidden" name="documentId" value={item.documentId} />
-                    <button type="submit" className="secondary-btn">
-                      标记已阅
-                    </button>
-                  </form>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-
-        {items.length === 0 ? (
-          <p className="empty-state">当前暂无抄送给您的公文。</p>
-        ) : null}
+        <FilterableCcDocumentsList
+          items={items}
+          templateMap={templateMap}
+          markReadAction={handleMarkRead}
+        />
       </section>
     </main>
   );

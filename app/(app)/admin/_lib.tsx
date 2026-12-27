@@ -12,7 +12,7 @@ export function AdminShell({
 }) {
   return (
     <main className="app-shell">
-      <Sidebar role="admin" user={user} currentPath={currentPath} />
+      <Sidebar role={user?.role ?? "admin"} user={user} currentPath={currentPath} />
       <section className="workbench document-page">{children}</section>
     </main>
   );

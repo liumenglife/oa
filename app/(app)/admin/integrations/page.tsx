@@ -3,6 +3,7 @@ import { AdminShell } from "@/app/(app)/admin/_lib";
 import { AdminIntegrationsManager } from "@/components/admin-integrations-manager";
 import { getCurrentSession } from "@/lib/auth";
 import { listExternalIntegrationOverview } from "@/lib/integrations/admin";
+import { hasPermission } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { listWorkflowTemplates } from "@/lib/workflow-templates";
 
@@ -11,7 +12,7 @@ export default async function AdminIntegrationsPage() {
   if (!session.user) {
     redirect("/login");
   }
-  if (session.user.role !== "admin") {
+  if (!hasPermission(session.user, "admin:manage_integrations")) {
     notFound();
   }
 

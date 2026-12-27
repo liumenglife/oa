@@ -1,5 +1,5 @@
 import { cache } from "react";
-import type { Role } from "@/lib/permissions";
+import { ALL_PERMISSIONS, type Role } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigError } from "@/lib/supabase/config";
 
@@ -9,6 +9,7 @@ export type AppSession = {
     name: string;
     email: string;
     role: Role;
+    permissions?: string[];
   } | null;
 };
 
@@ -19,8 +20,17 @@ type SupabaseUser = {
   email?: string;
 };
 
+type RolePermissionEmbed = {
+  permissions?: { key?: string } | { key?: string }[] | null;
+};
+
+type RoleEmbed = {
+  key?: string;
+  role_permissions?: RolePermissionEmbed[] | null;
+};
+
 type ProfileRoleRow = {
-  roles?: { key?: string } | { key?: string }[] | null;
+  roles?: RoleEmbed | RoleEmbed[] | null;
 };
 
 type ProfileWithRoles = {
@@ -46,9 +56,55 @@ export function mapProfileRoleToAppRole(roleKey: string | undefined): Role | nul
   return roleFromDemoCookie(roleKey);
 }
 
+function roleEmbedsFromProfileRole(row: ProfileRoleRow): RoleEmbed[] {
+  if (!row.roles) {
+    return [];
+  }
+  return Array.isArray(row.roles) ? row.roles : [row.roles];
+}
+
 function roleKeyFromProfileRole(row: ProfileRoleRow) {
-  const roles = row.roles;
-  return Array.isArray(roles) ? roles[0]?.key : roles?.key;
+  return roleEmbedsFromProfileRole(row)[0]?.key;
+}
+
+function extractPermissionKeys(
+  profileRoles: ProfileRoleRow[] | null | undefined,
+  role: Role,
+): string[] | undefined {
+  let hasExplicitPermissionData = false;
+  const permissionSet = new Set<string>();
+
+  for (const row of profileRoles ?? []) {
+    for (const roleEmbed of roleEmbedsFromProfileRole(row)) {
+      if (Array.isArray(roleEmbed.role_permissions)) {
+        hasExplicitPermissionData = true;
+        for (const rp of roleEmbed.role_permissions) {
+          const perms = rp.permissions
+            ? Array.isArray(rp.permissions)
+              ? rp.permissions
+              : [rp.permissions]
+            : [];
+          for (const perm of perms) {
+            if (typeof perm?.key === "string" && perm.key.trim().length > 0) {
+              permissionSet.add(perm.key.trim());
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!hasExplicitPermissionData) {
+    return undefined;
+  }
+
+  if (role === "admin") {
+    for (const key of ALL_PERMISSIONS) {
+      permissionSet.add(key);
+    }
+  }
+
+  return Array.from(permissionSet).sort();
 }
 
 function firstAppRole(profileRoles: ProfileRoleRow[] | null | undefined): Role | null {
@@ -137,12 +193,15 @@ export async function resolveSessionFromSupabaseUser(
     return { user: null };
   }
 
+  const permissions = extractPermissionKeys(profile.profile_roles, role);
+
   return {
     user: {
       id: profile.id,
       name: profile.name,
       email: profile.email || user.email || "",
       role,
+      ...(permissions ? { permissions } : {}),
     },
   };
 }
@@ -166,7 +225,7 @@ const loadCurrentSession = cache(async (): Promise<AppSession> => {
   const session = await resolveSessionFromSupabaseUser(user, async (userId) => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id,name,email,status,profile_roles(roles(key))")
+      .select("id,name,email,status,profile_roles(roles(key,role_permissions(permissions(key))))")
       .eq("user_id", userId)
       .maybeSingle();
 

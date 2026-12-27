@@ -5,6 +5,7 @@ import { RichTextViewer } from "@/components/rich-text-viewer";
 import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
 import { requireAuthenticatedRole } from "@/lib/document-access";
+import { hasPermission } from "@/lib/permissions";
 import {
   getPublishedArticleDetail,
   publishCategoryLabels,
@@ -64,6 +65,7 @@ export default async function PortalArticlePage({
 
   const isRedHeader = article.category === "red_header";
   const formattedRecipient = formatRecipientWithColon(article.recipientOrg);
+  const canPublish = hasPermission(session.user, "portal:publish");
 
   return (
     <main className="app-shell">
@@ -79,7 +81,7 @@ export default async function PortalArticlePage({
           </div>
           <div className="page-header-actions">
             <PrintArticleButton />
-            {role === "admin" ? (
+            {canPublish ? (
               <Link
                 className={
                   article.status === "unpublished" ? "inline-action-btn" : "secondary-btn"
@@ -94,7 +96,7 @@ export default async function PortalArticlePage({
                 查看内部审批详情
               </Link>
             ) : null}
-            {role === "admin" && article.status === "published" ? (
+            {canPublish && article.status === "published" ? (
               <form action={handleUnpublish}>
                 <input type="hidden" name="articleId" value={article.id} />
                 {article.documentId ? (
@@ -121,7 +123,7 @@ export default async function PortalArticlePage({
                 普通员工不再可见。你可以点击右侧「编辑并重新发布」修正错别字或调整范围后重新发布，无需从头重新编辑。
               </span>
             </div>
-            {role === "admin" ? (
+            {canPublish ? (
               <div className="published-banner-actions">
                 <Link className="inline-action-btn" href={`/admin/publish?edit=${article.id}`}>
                   编辑并重新发布
