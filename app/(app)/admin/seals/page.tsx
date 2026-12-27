@@ -25,6 +25,8 @@ export default async function AdminSealsPage() {
   ]);
 
   const flatOrgNodes = flattenOrgTree(buildOrgTree(directory.departments));
+  const deptNameById = new Map(flatOrgNodes.map((node) => [node.id, node.name]));
+  const positionNameById = new Map(directory.positions.map((pos) => [pos.id, pos.name]));
 
   return (
     <AdminShell user={session.user} currentPath="/admin/seals">
@@ -51,6 +53,10 @@ export default async function AdminSealsPage() {
           id: p.id,
           name: p.name,
           email: p.email ?? "",
+          departmentName: p.departmentId ? (deptNameById.get(p.departmentId) ?? "") : "",
+          positionNames: (p.positionIds ?? [])
+            .map((pid) => positionNameById.get(pid))
+            .filter((name): name is string => Boolean(name)),
         }))}
       />
     </AdminShell>

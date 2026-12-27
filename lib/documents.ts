@@ -32,7 +32,7 @@ export const demoDocuments: OaDocument[] = [
     id: "doc-001",
     title: "关于第二季度办公用品采购的请示",
     body:
-      "为保障各部门日常办公需要，拟统一采购打印耗材、会议用品与基础办公文具。请部门主管和行政终审确认预算与采购范围。",
+      "为保障各部门日常办公需要，拟统一采购打印耗材、会议用品与基础办公文具。请部门主管和终审审批确认预算与采购范围。",
     urgency: "urgent",
     status: "in_department_review",
     creator: "林晓晨",
@@ -54,7 +54,7 @@ export const demoDocuments: OaDocument[] = [
     urgency: "normal",
     status: "in_final_review",
     creator: "周明",
-    currentStep: "行政终审",
+    currentStep: "终审审批",
     attachments: ["制度草案占位.docx"],
     history: [
       {

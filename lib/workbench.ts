@@ -43,7 +43,7 @@ export const demoWorkbenchItems: WorkbenchItem[] = [
     ownerId: "demo-manager",
     assigneeRole: "admin",
     creator: "部门主管",
-    step: "行政终审",
+    step: "终审审批",
     updatedAt: "2026-05-03 11:15",
   },
   {
@@ -65,7 +65,7 @@ export const demoWorkbenchItems: WorkbenchItem[] = [
     ownerId: "demo-manager",
     assigneeRole: "admin",
     creator: "部门主管",
-    step: "行政终审",
+    step: "终审审批",
     updatedAt: "2026-05-03 13:10",
   },
   {

@@ -31,6 +31,8 @@ type UserOption = {
   id: string;
   name: string;
   email: string;
+  departmentName?: string;
+  positionNames?: string[];
 };
 
 type AdminSealsManagerProps = {
@@ -86,6 +88,7 @@ export function AdminSealsManager({
   );
 
   const [keyword, setKeyword] = useState("");
+  const [authUserKeyword, setAuthUserKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
   const [errorMessage, setErrorMessage] = useState("");
   const [noticeMessage, setNoticeMessage] = useState("");
@@ -94,6 +97,17 @@ export function AdminSealsManager({
     () => new Map(profiles.map((p) => [p.id, p.name])),
     [profiles],
   );
+
+  const filteredAuthProfiles = useMemo(() => {
+    const q = authUserKeyword.trim().toLowerCase();
+    if (!q) return profiles;
+    return profiles.filter((p) =>
+      [p.name, p.departmentName ?? "", ...(p.positionNames ?? []), p.email]
+        .join(" ")
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [profiles, authUserKeyword]);
 
   const filteredSeals = useMemo(() => {
     const q = keyword.trim().toLowerCase();
@@ -474,18 +488,44 @@ export function AdminSealsManager({
             </div>
 
             <fieldset className="seal-auth-fieldset">
-              <legend>指定授权用印人（可选；留空则仅管理员及拥有「加盖印章」权限者可用）</legend>
-              <div className="permission-grid">
-                {profiles.map((p) => (
-                  <label key={p.id}>
-                    <input
-                      type="checkbox"
-                      checked={authorizedProfileIds.includes(p.id)}
-                      onChange={() => toggleAuthorizedProfile(p.id)}
-                    />
-                    {p.name}
-                  </label>
-                ))}
+              <legend>指定授权用印人（按具体组织成员授权，已选 {authorizedProfileIds.length} 人）</legend>
+              <div className="seal-auth-toolbar">
+                <span className="seal-auth-hint">
+                  留空则仅系统管理员及拥有「加盖印章」权限者可用；如需维护企业人员，请前往
+                  <Link href="/admin/users" className="seal-auth-link">用户管理</Link>。
+                </span>
+                <input
+                  type="search"
+                  className="seal-auth-search"
+                  value={authUserKeyword}
+                  onChange={(e) => setAuthUserKeyword(e.target.value)}
+                  placeholder="按姓名、部门或岗位筛选成员"
+                  aria-label="筛选授权用印人"
+                />
+              </div>
+              <div className="seal-auth-user-grid">
+                {filteredAuthProfiles.map((p) => {
+                  const meta = [p.departmentName, ...(p.positionNames ?? [])].filter(Boolean).join(" · ");
+                  return (
+                    <label
+                      key={p.id}
+                      className={authorizedProfileIds.includes(p.id) ? "seal-auth-user-card is-checked" : "seal-auth-user-card"}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={authorizedProfileIds.includes(p.id)}
+                        onChange={() => toggleAuthorizedProfile(p.id)}
+                      />
+                      <span className="seal-auth-user-info">
+                        <strong>{p.name}</strong>
+                        <small>{meta || "未分配组织"}</small>
+                      </span>
+                    </label>
+                  );
+                })}
+                {filteredAuthProfiles.length === 0 ? (
+                  <p className="empty-state">未匹配到符合条件的组织成员。</p>
+                ) : null}
               </div>
             </fieldset>
 

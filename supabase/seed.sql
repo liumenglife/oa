@@ -36,7 +36,7 @@ insert into auth.users (
     '',
     '',
     '{"provider":"email","providers":["email"]}'::jsonb,
-    '{"name":"普通员工"}'::jsonb,
+    '{"name":"张伟"}'::jsonb,
     now(),
     now()
   ),
@@ -57,7 +57,7 @@ insert into auth.users (
     '',
     '',
     '{"provider":"email","providers":["email"]}'::jsonb,
-    '{"name":"部门主管"}'::jsonb,
+    '{"name":"李明"}'::jsonb,
     now(),
     now()
   ),
@@ -78,7 +78,7 @@ insert into auth.users (
     '',
     '',
     '{"provider":"email","providers":["email"]}'::jsonb,
-    '{"name":"行政管理员"}'::jsonb,
+    '{"name":"系统管理员"}'::jsonb,
     now(),
     now()
   )
@@ -132,9 +132,9 @@ on conflict (id) do nothing;
 
 insert into public.profiles (id, user_id, name, email, department_id, status)
 values
-  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', '普通员工', 'employee@example.com', '10000000-0000-0000-0000-000000000001', 'active'),
-  ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', '部门主管', 'manager@example.com', '10000000-0000-0000-0000-000000000001', 'active'),
-  ('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000003', '行政管理员', 'admin@example.com', '10000000-0000-0000-0000-000000000001', 'active')
+  ('20000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', '张伟', 'employee@example.com', '10000000-0000-0000-0000-000000000001', 'active'),
+  ('20000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000002', '李明', 'manager@example.com', '10000000-0000-0000-0000-000000000001', 'active'),
+  ('20000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000003', '系统管理员', 'admin@example.com', '10000000-0000-0000-0000-000000000001', 'active')
 on conflict (id) do nothing;
 
 update public.departments
@@ -145,14 +145,14 @@ insert into public.roles (id, key, name, description)
 values
   ('30000000-0000-0000-0000-000000000001', 'employee', '普通员工', '可起草和追踪本人公文'),
   ('30000000-0000-0000-0000-000000000002', 'department_manager', '部门主管', '可处理本部门审批任务'),
-  ('30000000-0000-0000-0000-000000000003', 'admin', '行政/管理员', '可维护组织、用户、角色并执行终审')
+  ('30000000-0000-0000-0000-000000000003', 'admin', '系统管理员', '负责组织架构、用户账号、角色权限、流程模板、印章治理、审计与开放接口管理')
 on conflict (id) do nothing;
 
 insert into public.permissions (id, key, name, description)
 values
   ('40000000-0000-0000-0000-000000000001', 'document:create', '创建公文', '起草和提交通用 OA 公文'),
   ('40000000-0000-0000-0000-000000000002', 'document:approve_department', '部门审批', '处理部门主管审批节点'),
-  ('40000000-0000-0000-0000-000000000003', 'document:approve_final', '行政终审', '处理行政/管理员终审节点'),
+  ('40000000-0000-0000-0000-000000000003', 'document:approve_final', '终审审批', '处理流程终审节点'),
   ('40000000-0000-0000-0000-000000000004', 'admin:manage_org', '组织管理', '维护部门、用户、角色和权限')
 on conflict (id) do nothing;
 
@@ -188,7 +188,7 @@ insert into public.document_templates (
   '通用 OA 公文',
   '首批验收主路径使用的默认两级串行审批模板',
   '[{"key":"title","label":"标题","type":"text","required":true},{"key":"body","label":"正文","type":"richtext","required":true},{"key":"urgency","label":"紧急程度","type":"select","required":true,"options":["normal","urgent"]}]'::jsonb,
-  '[{"key":"department_review","name":"部门主管审批","role":"department_manager"},{"key":"final_review","name":"行政/管理员终审","role":"admin"}]'::jsonb,
+  '[{"key":"department_review","name":"部门主管审批","role":"department_manager"},{"key":"final_review","name":"终审审批","role":"admin"}]'::jsonb,
   true,
   '20000000-0000-0000-0000-000000000003'
 )

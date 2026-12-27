@@ -3,7 +3,7 @@ export type Role = "employee" | "manager" | "admin";
 export const roleLabels: Record<Role, string> = {
   employee: "普通员工",
   manager: "部门主管",
-  admin: "行政管理员",
+  admin: "系统管理员",
 };
 
 export type PermissionKey =
@@ -38,7 +38,7 @@ export const ALL_PERMISSIONS: PermissionKey[] = [
 export const permissionLabels: Record<PermissionKey, string> = {
   "document:create": "创建公文",
   "document:approve_department": "部门审批",
-  "document:approve_final": "行政终审",
+  "document:approve_final": "终审审批",
   "admin:manage_org": "组织架构管理",
   "admin:manage_users": "用户账号管理",
   "admin:manage_roles": "角色权限管理",

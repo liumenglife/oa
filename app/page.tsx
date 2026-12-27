@@ -3,7 +3,7 @@ import Link from "next/link";
 const milestones = [
   "起草通用公文",
   "提交部门主管审批",
-  "行政终审归档",
+  "终审审批归档",
   "通知与轨迹追踪",
 ];
 

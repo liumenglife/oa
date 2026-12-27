@@ -291,7 +291,7 @@ export function resolveAssignees(options: ResolveAssigneesOptions): ResolvedAssi
         assigneeIds: fallbackAdmins,
         skipped: false,
         fallbackUsed: true,
-        reason: `节点「${nodeName}」未匹配到指定处理人，已自动回退给行政/管理员`,
+        reason: `节点「${nodeName}」未匹配到指定处理人，已自动回退给系统管理员`,
       };
     }
   }

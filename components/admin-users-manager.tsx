@@ -8,7 +8,7 @@ const fallbackRoleNames: Record<string, string> = {
   employee: "普通员工",
   department_manager: "部门主管",
   manager: "部门主管",
-  admin: "行政/管理员",
+  admin: "系统管理员",
 };
 
 type AdminUsersActions = {
