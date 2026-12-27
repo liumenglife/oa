@@ -62,6 +62,23 @@ const TEXT_COLORS = [
   { label: "批注灰", value: "#52525b" },
 ];
 
+export type RedHeaderPaperBinding = {
+  headerOrgName: string;
+  docNumber: string;
+  title: string;
+  recipientOrg: string;
+  signOrgName: string;
+  issueDate: string;
+  printOrgName: string;
+  onHeaderOrgNameChange?: (value: string) => void;
+  onDocNumberChange?: (value: string) => void;
+  onTitleChange?: (value: string) => void;
+  onRecipientOrgChange?: (value: string) => void;
+  onSignOrgNameChange?: (value: string) => void;
+  onIssueDateChange?: (value: string) => void;
+  onPrintOrgNameChange?: (value: string) => void;
+};
+
 type WordRichEditorProps = {
   name: string;
   defaultValue?: string;
@@ -69,18 +86,27 @@ type WordRichEditorProps = {
   label?: string;
   required?: boolean;
   onChangeHtml?: (html: string) => void;
+  /** 传入后直接将编辑画布升级为实时套红 A4 红头文件所见即所得纸面 */
+  redHeaderLayout?: RedHeaderPaperBinding | null;
 };
+
+function formatRecipientPreview(recipientOrg: string) {
+  const trimmed = recipientOrg.trim();
+  if (!trimmed) return "";
+  return /[：:]$/.test(trimmed) ? trimmed : `${trimmed}：`;
+}
 
 export function WordRichEditor({
   name,
   defaultValue = "",
-  placeholder = "在此撰写正式公文正文，支持所见即所得 Word 排版、字体字号、首行缩进与表格编辑…",
+  placeholder = "在此直接输入公文正文，支持所见即所得 Word 排版、字体字号、首行缩进与表格编辑…",
   label = "公文正文",
   required = false,
   onChangeHtml,
+  redHeaderLayout = null,
 }: WordRichEditorProps) {
   const initialHtml = defaultValue ? richTextToRenderableHtml(defaultValue) : "<p></p>";
-  const [htmlValue, setHtmlValue] = useState<string>(initialHtml);
+  const [htmlValue, setHtmlValue] = useState<string>(defaultValue.trim() ? initialHtml : "");
   const [isEmpty, setIsEmpty] = useState<boolean>(!defaultValue.trim());
 
   const editor = useEditor({
@@ -107,16 +133,17 @@ export function WordRichEditor({
     content: initialHtml,
     editorProps: {
       attributes: {
-        class: "word-editor-prose",
+        class: redHeaderLayout ? "word-editor-prose is-official" : "word-editor-prose",
         "aria-label": label,
       },
     },
     onUpdate: ({ editor: current }) => {
       const nextHtml = current.getHTML();
       const plain = current.getText().trim();
-      setHtmlValue(plain ? nextHtml : "");
+      const valueToEmit = plain ? nextHtml : "";
+      setHtmlValue(valueToEmit);
       setIsEmpty(!plain);
-      onChangeHtml?.(plain ? nextHtml : "");
+      onChangeHtml?.(valueToEmit);
     },
   });
 
@@ -126,6 +153,19 @@ export function WordRichEditor({
     setIsEmpty(!plain);
     setHtmlValue(plain ? editor.getHTML() : "");
   }, [editor]);
+
+  // 同步切换普通公文纸 / 红头文件纸面时的正文 class
+  useEffect(() => {
+    if (!editor) return;
+    editor.setOptions({
+      editorProps: {
+        attributes: {
+          class: redHeaderLayout ? "word-editor-prose is-official" : "word-editor-prose",
+          "aria-label": label,
+        },
+      },
+    });
+  }, [editor, label, redHeaderLayout]);
 
   const activeFontFamily = editor?.getAttributes("textStyle").fontFamily ?? "";
   const activeFontSize = editor?.getAttributes("textStyle").fontSize ?? "";
@@ -151,7 +191,6 @@ export function WordRichEditor({
 
   return (
     <div className="word-editor-shell">
-      {/* 隐藏域无缝对接服务端 FormData；保留 required 语义时由服务端 + 前端双重兜底 */}
       <input type="hidden" name={name} value={htmlValue} required={required} />
 
       <div className="word-toolbar" role="toolbar" aria-label="Word 所见即所得排版工具栏">
@@ -451,15 +490,161 @@ export function WordRichEditor({
       </div>
 
       <div className="word-paper-stage">
-        <div className="word-paper-sheet">
-          {isEmpty ? <div className="word-editor-placeholder">{placeholder}</div> : null}
-          <EditorContent editor={editor} />
-        </div>
+        {redHeaderLayout ? (
+          <div className="word-paper-sheet is-red-header" aria-label="红头文件所见即所得 A4 编辑纸面">
+            {/* 1. 文头（红头大字） */}
+            <header className="official-masthead">
+              {redHeaderLayout.onHeaderOrgNameChange ? (
+                <input
+                  type="text"
+                  className="word-paper-inline-input official-masthead-title"
+                  aria-label="红头文件文头机关（纸面实时编辑）"
+                  value={redHeaderLayout.headerOrgName}
+                  onChange={(e) => redHeaderLayout.onHeaderOrgNameChange?.(e.target.value)}
+                  placeholder="企业文件"
+                />
+              ) : (
+                <div className="official-masthead-title">
+                  {redHeaderLayout.headerOrgName || "企业文件"}
+                </div>
+              )}
+              {/* 2. 上粗下细双红线 */}
+              <div className="official-double-rule" aria-hidden="true" />
+            </header>
+
+            {/* 3. 发文字号：居右空一字 */}
+            <div className="official-doc-number">
+              {redHeaderLayout.onDocNumberChange ? (
+                <input
+                  type="text"
+                  className="word-paper-inline-input is-docno"
+                  aria-label="正式发文字号（纸面实时编辑）"
+                  value={redHeaderLayout.docNumber}
+                  onChange={(e) => redHeaderLayout.onDocNumberChange?.(e.target.value)}
+                  placeholder="集团发〔2026〕103号（点击直接填写文号）"
+                />
+              ) : (
+                <span className={redHeaderLayout.docNumber ? "" : "word-paper-muted-hint"}>
+                  {redHeaderLayout.docNumber || "发文字号（待 OA 管理员核定）"}
+                </span>
+              )}
+            </div>
+
+            {/* 4. 公文标题：二号小标宋居中（支持多行自动换行不裁切） */}
+            <div className="official-doc-title-wrap">
+              {redHeaderLayout.onTitleChange ? (
+                <textarea
+                  rows={redHeaderLayout.title.length > 18 ? 2 : 1}
+                  className="word-paper-inline-input official-doc-title is-multiline"
+                  aria-label="公文标题（纸面实时编辑）"
+                  value={redHeaderLayout.title}
+                  onChange={(e) =>
+                    redHeaderLayout.onTitleChange?.(e.target.value.replace(/\r?\n/g, ""))
+                  }
+                  placeholder="点击直接输入红头文件标题，例如：关于 2027 年元旦节放假的通知"
+                />
+              ) : (
+                <div className="official-doc-title">
+                  {redHeaderLayout.title || (
+                    <span className="word-paper-muted-hint">请填写公文标题</span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 5. 主送机关：顶格 + 全角冒号 */}
+            <div className="official-recipient-wrap">
+              {redHeaderLayout.onRecipientOrgChange ? (
+                <input
+                  type="text"
+                  className="word-paper-inline-input official-recipient"
+                  aria-label="主送机关（纸面实时编辑）"
+                  value={redHeaderLayout.recipientOrg}
+                  onChange={(e) => redHeaderLayout.onRecipientOrgChange?.(e.target.value)}
+                  placeholder="主送机关（选填，例如：各事业部、各部门：）"
+                />
+              ) : redHeaderLayout.recipientOrg.trim() ? (
+                <p className="official-recipient">
+                  {formatRecipientPreview(redHeaderLayout.recipientOrg)}
+                </p>
+              ) : null}
+            </div>
+
+            {/* 6. 正文编辑画布：三号仿宋首行缩进两字，与最终发布逐像素一致 */}
+            <div className="word-paper-body-editor">
+              {isEmpty ? (
+                <div className="word-editor-placeholder is-official">{placeholder}</div>
+              ) : null}
+              <EditorContent editor={editor} />
+            </div>
+
+            {/* 7. 落款：成文日期居右空四字，发文机关署名居中于其上 */}
+            <div className="official-signature-wrap">
+              <div className="official-signature-inner">
+                {redHeaderLayout.onSignOrgNameChange ? (
+                  <input
+                    type="text"
+                    className="word-paper-inline-input official-sign-org"
+                    aria-label="落款发文机关署名（纸面实时编辑）"
+                    value={redHeaderLayout.signOrgName}
+                    onChange={(e) => redHeaderLayout.onSignOrgNameChange?.(e.target.value)}
+                    placeholder="发文机关署名"
+                  />
+                ) : (
+                  <div className="official-sign-org">{redHeaderLayout.signOrgName}</div>
+                )}
+                {redHeaderLayout.onIssueDateChange ? (
+                  <input
+                    type="text"
+                    className="word-paper-inline-input official-sign-date"
+                    aria-label="成文日期（纸面实时编辑）"
+                    value={redHeaderLayout.issueDate}
+                    onChange={(e) => redHeaderLayout.onIssueDateChange?.(e.target.value)}
+                    placeholder="2026年12月27日"
+                  />
+                ) : (
+                  <div className="official-sign-date">{redHeaderLayout.issueDate}</div>
+                )}
+              </div>
+            </div>
+
+            {/* 8. 版记双横线与页码 */}
+            <footer className="official-colophon">
+              <div className="official-colophon-row">
+                {redHeaderLayout.onPrintOrgNameChange ? (
+                  <input
+                    type="text"
+                    className="word-paper-inline-input is-colophon-org"
+                    aria-label="版记印发机关（纸面实时编辑）"
+                    value={redHeaderLayout.printOrgName}
+                    onChange={(e) => redHeaderLayout.onPrintOrgNameChange?.(e.target.value)}
+                    placeholder="印发机关"
+                  />
+                ) : (
+                  <span>{redHeaderLayout.printOrgName}</span>
+                )}
+                <span className="official-colophon-date">
+                  {(redHeaderLayout.issueDate || "2026年12月27日").replace(/印发$/, "")}印发
+                </span>
+              </div>
+              <div className="official-page-number">— 1 —</div>
+            </footer>
+          </div>
+        ) : (
+          <div className="word-paper-sheet">
+            {isEmpty ? <div className="word-editor-placeholder">{placeholder}</div> : null}
+            <EditorContent editor={editor} />
+          </div>
+        )}
       </div>
 
       <div className="word-editor-footer">
-        <span>所见即所得公文排版（默认三号仿宋，支持加粗、红字、首行缩进两字与 Word 表格）</span>
-        <span>发布为红头文件时将自动按 GB/T 9704 套红版式输出</span>
+        <span>
+          {redHeaderLayout
+            ? "红头文件所见即所得模式：纸面上展示即最终发布与打印版式（可直接点击纸面文头、文号、标题、正文与落款实时修改）"
+            : "所见即所得公文排版（默认三号仿宋，支持加粗、红字、首行缩进两字与 Word 表格）"}
+        </span>
+        <span>{redHeaderLayout ? "GB/T 9704 实时套红预览已开启" : "选中「红头文件」栏目可开启实时套红纸面"}</span>
       </div>
     </div>
   );

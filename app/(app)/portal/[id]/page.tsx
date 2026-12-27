@@ -79,6 +79,16 @@ export default async function PortalArticlePage({
           </div>
           <div className="page-header-actions">
             <PrintArticleButton />
+            {role === "admin" ? (
+              <Link
+                className={
+                  article.status === "unpublished" ? "inline-action-btn" : "secondary-btn"
+                }
+                href={`/admin/publish?edit=${article.id}`}
+              >
+                {article.status === "unpublished" ? "编辑并重新发布" : "编辑修订"}
+              </Link>
+            ) : null}
             {article.canOpenInternalDocument && article.documentId ? (
               <Link className="secondary-btn" href={`/documents/${article.documentId}`}>
                 查看内部审批详情
@@ -104,9 +114,21 @@ export default async function PortalArticlePage({
           </p>
         ) : null}
         {params?.notice === "unpublished" || article.status === "unpublished" ? (
-          <p className="form-error no-print" role="status">
-            该条公文已下架，仅管理员可见，不再对普通员工展示。
-          </p>
+          <div className="published-banner no-print" role="status">
+            <div>
+              <strong>该条公文已下架（原文内容与套红要素已完整保留）</strong>
+              <span>
+                普通员工不再可见。你可以点击右侧「编辑并重新发布」修正错别字或调整范围后重新发布，无需从头重新编辑。
+              </span>
+            </div>
+            {role === "admin" ? (
+              <div className="published-banner-actions">
+                <Link className="inline-action-btn" href={`/admin/publish?edit=${article.id}`}>
+                  编辑并重新发布
+                </Link>
+              </div>
+            ) : null}
+          </div>
         ) : null}
 
         {isRedHeader ? (

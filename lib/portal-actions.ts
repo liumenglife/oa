@@ -232,6 +232,77 @@ export async function quickPublishArticleAction(
   }
 }
 
+export async function updateAndRepublishArticleAction(
+  formData: FormData,
+): Promise<PublishActionResult> {
+  try {
+    const admin = await requireAdminSession();
+    const articleId = formString(formData, "articleId");
+    const title = formString(formData, "title");
+    const rawBody = formString(formData, "body");
+    const body = normalizeRichTextForStorage(rawBody);
+    const category = formString(formData, "category") || "notice";
+    const docNumber = formString(formData, "docNumber");
+    const scopeType = formString(formData, "scopeType") || "all";
+    const scopeDepartmentIds =
+      scopeType === "departments" ? formStringList(formData, "scopeDepartmentIds") : [];
+    const isPinned =
+      formString(formData, "isPinned") === "on" || formString(formData, "isPinned") === "true";
+    const coverImageUrl = formString(formData, "coverImageUrl");
+    const summary = formString(formData, "summary");
+    const headerOrgName = formString(formData, "headerOrgName");
+    const recipientOrg = formString(formData, "recipientOrg");
+    const signOrgName = formString(formData, "signOrgName");
+    const issueDate = formString(formData, "issueDate");
+    const printOrgName = formString(formData, "printOrgName");
+    const shouldRepublish = formString(formData, "shouldRepublish") !== "false";
+
+    if (!articleId) {
+      return { ok: false, error: "缺少待修订的文章编号" };
+    }
+    if (!title) {
+      return { ok: false, error: "发布标题不能为空" };
+    }
+    if (!body || isRichTextEmpty(body)) {
+      return { ok: false, error: "发布正文不能为空" };
+    }
+    if (scopeType === "departments" && scopeDepartmentIds.length === 0) {
+      return { ok: false, error: "按指定组织发布时，请至少选择一个机构或部门" };
+    }
+
+    const client = await createSupabaseServerClient();
+    const res = await client.rpc("admin_update_and_republish_article", {
+      actor_profile_id: admin.id,
+      target_article_id: articleId,
+      article_title: title,
+      article_body: body,
+      article_category: category,
+      article_doc_number: docNumber,
+      article_scope_type: scopeType,
+      article_scope_department_ids: scopeDepartmentIds,
+      article_is_pinned: isPinned,
+      article_cover_image_url: coverImageUrl,
+      article_summary: summary,
+      article_header_org_name: headerOrgName,
+      article_recipient_org: recipientOrg,
+      article_sign_org_name: signOrgName,
+      article_issue_date: issueDate,
+      article_print_org_name: printOrgName,
+      should_republish: shouldRepublish,
+    });
+
+    if (res.error) {
+      return { ok: false, error: errorMessage(res.error) };
+    }
+
+    const updatedId = extractArticleId(res.data) || articleId;
+    revalidatePortalViews(undefined, updatedId);
+    return { ok: true, articleId: updatedId };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
 export async function unpublishArticleAction(
   formData: FormData,
 ): Promise<UnpublishActionResult> {

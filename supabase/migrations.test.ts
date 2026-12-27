@@ -459,4 +459,16 @@ describe("supabase migrations", () => {
     expect(sql).toContain("admin_upsert_published_article_for_document");
     expect(sql).toContain("admin_quick_publish_article");
   });
+
+  it("ships admin_update_and_republish_article RPC in 0022 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260524_0022_republish_and_edit_article.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("admin_update_and_republish_article");
+    expect(sql).toContain("should_republish boolean default true");
+    expect(sql).toContain("portal.article_republished");
+    expect(sql).toContain("portal.article_updated");
+  });
 });
