@@ -6,7 +6,9 @@ import { Color, FontFamily, FontSize, TextStyle } from "@tiptap/extension-text-s
 import { EditorContent, Extension, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useState } from "react";
+import { SealStampSvg } from "@/components/seal-stamp-svg";
 import { richTextToRenderableHtml } from "@/lib/rich-text";
+import type { SealSnapshot } from "@/lib/seals";
 
 /**
  * 公文首行缩进两字扩展：支持在工具栏一键切换段落 `text-indent: 2em`。
@@ -70,6 +72,7 @@ export type RedHeaderPaperBinding = {
   signOrgName: string;
   issueDate: string;
   printOrgName: string;
+  sealSnapshot?: SealSnapshot | null;
   onHeaderOrgNameChange?: (value: string) => void;
   onDocNumberChange?: (value: string) => void;
   onTitleChange?: (value: string) => void;
@@ -578,9 +581,14 @@ export function WordRichEditor({
               <EditorContent editor={editor} />
             </div>
 
-            {/* 7. 落款：成文日期居右空四字，发文机关署名居中于其上 */}
+            {/* 7. 落款：成文日期居右空四字，发文机关署名居中于其上（支持骑年盖月实时电子印章） */}
             <div className="official-signature-wrap">
               <div className="official-signature-inner">
+                {redHeaderLayout.sealSnapshot ? (
+                  <div className="official-seal-overlay" aria-hidden="true">
+                    <SealStampSvg seal={redHeaderLayout.sealSnapshot} size={156} />
+                  </div>
+                ) : null}
                 {redHeaderLayout.onSignOrgNameChange ? (
                   <input
                     type="text"

@@ -4,6 +4,7 @@ import { ApprovalPanel } from "@/components/approval-panel";
 import { AttachmentManager } from "@/components/attachment-manager";
 import { BpmReadonlyGraph } from "@/components/bpm-readonly-graph";
 import { DocumentCcPanel } from "@/components/document-cc-panel";
+import { DocumentSealPanel } from "@/components/document-seal-panel";
 import { DraftEditForm } from "@/components/draft-edit-form";
 import { RemindButton } from "@/components/remind-button";
 import { RichTextViewer } from "@/components/rich-text-viewer";
@@ -15,9 +16,10 @@ import { extractFreeFlowFromGraph, publishCategoryLabels, publishScopeLabels } f
 import { saveDocumentDraftAction, submitDocumentDraftAction, withdrawSubmittedDocumentAction } from "@/lib/document-actions";
 import { requireAuthenticatedRole } from "@/lib/document-access";
 import { approvalDecisionLabel, documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
-import { roleLabels } from "@/lib/permissions";
+import { hasPermission, roleLabels } from "@/lib/permissions";
 import { getPublishedArticleByDocumentId } from "@/lib/portal";
 import { unpublishArticleAction } from "@/lib/portal-actions";
+import { canSubjectUseSeal, listOrgSeals, listSealUsages } from "@/lib/seals";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadOrgDirectory } from "@/lib/workflow-templates";
 
@@ -35,14 +37,26 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
     notFound();
   }
   const supabase = await createSupabaseServerClient();
-  const [document, publishedArticle] = await Promise.all([
+  const [document, publishedArticle, sealUsages, activeSeals] = await Promise.all([
     getDocumentDetail(supabase, id, profileId),
     getPublishedArticleByDocumentId(supabase, id),
+    listSealUsages(supabase, { documentId: id }).catch(() => []),
+    listOrgSeals(supabase, { onlyActive: true }).catch(() => []),
   ]);
 
   if (!document) {
     notFound();
   }
+
+  const availableSeals = activeSeals.filter((seal) =>
+    canSubjectUseSeal(seal, session.user!),
+  );
+  const canApplySeal =
+    availableSeals.length > 0 &&
+    document.status !== "draft" &&
+    document.status !== "withdrawn" &&
+    document.status !== "rejected";
+  const isSealManager = hasPermission(session.user, "admin:manage_seals");
 
   const unpublishFromDetailAction = async (formData: FormData) => {
     "use server";
@@ -262,6 +276,14 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
           </>
         )}
         <ApprovalPanel document={document} error={params?.error} />
+        <DocumentSealPanel
+          documentId={document.id}
+          canApply={canApplySeal}
+          currentProfileId={profileId}
+          isSealManager={isSealManager}
+          availableSeals={availableSeals}
+          usages={sealUsages}
+        />
         <AttachmentManager
           documentId={document.id}
           initialAttachments={document.attachments}

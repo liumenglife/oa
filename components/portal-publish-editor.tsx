@@ -16,6 +16,7 @@ import {
   updateAndRepublishArticleAction,
 } from "@/lib/portal-actions";
 import { isRichTextEmpty } from "@/lib/rich-text";
+import type { OrgSealItem } from "@/lib/seals";
 
 type OrgScopeOption = {
   id: string;
@@ -32,6 +33,7 @@ type RedHeaderDefaults = {
 type PortalPublishEditorProps = {
   orgOptions: OrgScopeOption[];
   redHeaderDefaults: RedHeaderDefaults;
+  availableSeals?: OrgSealItem[];
   editingArticle?: PublishedArticleDetail | null;
 };
 
@@ -40,6 +42,7 @@ const categories: PublishCategory[] = ["red_header", "notice", "news", "policy"]
 export function PortalPublishEditor({
   orgOptions,
   redHeaderDefaults,
+  availableSeals = [],
   editingArticle = null,
 }: PortalPublishEditorProps) {
   const router = useRouter();
@@ -72,7 +75,14 @@ export function PortalPublishEditor({
   const [printOrgName, setPrintOrgName] = useState(
     editingArticle?.printOrgName || redHeaderDefaults.printOrgName,
   );
+  const [selectedSealId, setSelectedSealId] = useState(editingArticle?.sealId ?? "");
   const [bodyHtml, setBodyHtml] = useState(editingArticle?.body ?? "");
+
+  const selectedSealSnapshot =
+    availableSeals.find((s) => s.id === selectedSealId) ??
+    (selectedSealId && editingArticle?.sealId === selectedSealId
+      ? editingArticle.sealSnapshot
+      : null);
 
   const [errorMessage, setErrorMessage] = useState("");
   const [successInfo, setSuccessInfo] = useState<{ articleId: string; message: string } | null>(
@@ -126,6 +136,7 @@ export function PortalPublishEditor({
     formData.set("signOrgName", signOrgName.trim());
     formData.set("issueDate", issueDate.trim());
     formData.set("printOrgName", printOrgName.trim());
+    formData.set("sealId", selectedSealId);
 
     startTransition(async () => {
       const result = editingArticle
@@ -266,6 +277,22 @@ export function PortalPublishEditor({
                 placeholder="留空则展示极简红头文字头条卡"
               />
             </label>
+
+            <label className="composer-field-full">
+              <span>加盖电子印章（选填；选择后将在红头文件落款实时呈现「骑年盖月」印章）</span>
+              <select
+                name="sealId"
+                value={selectedSealId}
+                onChange={(e) => setSelectedSealId(e.target.value)}
+              >
+                <option value="">不加盖印章</option>
+                {availableSeals.map((seal) => (
+                  <option key={seal.id} value={seal.id}>
+                    {seal.name}（{seal.departmentName}）
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {category === "red_header" ? (
@@ -389,6 +416,7 @@ export function PortalPublishEditor({
                     signOrgName,
                     issueDate,
                     printOrgName,
+                    sealSnapshot: selectedSealSnapshot,
                     onHeaderOrgNameChange: setHeaderOrgName,
                     onDocNumberChange: setDocNumber,
                     onTitleChange: setTitle,

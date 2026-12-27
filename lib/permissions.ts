@@ -15,6 +15,8 @@ export type PermissionKey =
   | "admin:manage_roles"
   | "admin:manage_workflows"
   | "portal:publish"
+  | "admin:manage_seals"
+  | "seal:apply"
   | "admin:manage_integrations"
   | "admin:view_audit";
 
@@ -27,6 +29,8 @@ export const ALL_PERMISSIONS: PermissionKey[] = [
   "admin:manage_roles",
   "admin:manage_workflows",
   "portal:publish",
+  "admin:manage_seals",
+  "seal:apply",
   "admin:manage_integrations",
   "admin:view_audit",
 ];
@@ -40,6 +44,8 @@ export const permissionLabels: Record<PermissionKey, string> = {
   "admin:manage_roles": "角色权限管理",
   "admin:manage_workflows": "流程模板设计",
   "portal:publish": "门户信息发布",
+  "admin:manage_seals": "印章管理",
+  "seal:apply": "加盖印章",
   "admin:manage_integrations": "开放接口管理",
   "admin:view_audit": "审计日志查阅",
 };
@@ -57,6 +63,7 @@ export type MenuKey =
   | "roles"
   | "workflows"
   | "publish"
+  | "seals"
   | "integrations"
   | "audit"
   | "notifications";
@@ -114,6 +121,13 @@ export const menuItems: MenuItem[] = [
     requiredPermission: "portal:publish",
   },
   {
+    key: "seals",
+    label: "印章管理",
+    href: "/admin/seals",
+    group: "admin",
+    requiredPermission: "admin:manage_seals",
+  },
+  {
     key: "integrations",
     label: "开放接口",
     href: "/admin/integrations",
@@ -143,6 +157,7 @@ const menuAccess: Record<MenuKey, Role[]> = {
   roles: ["admin"],
   workflows: ["admin"],
   publish: ["admin"],
+  seals: ["admin"],
   integrations: ["admin"],
   audit: ["admin"],
 };

@@ -189,6 +189,7 @@ export async function quickPublishArticleAction(
     const signOrgName = formString(formData, "signOrgName");
     const issueDate = formString(formData, "issueDate");
     const printOrgName = formString(formData, "printOrgName");
+    const sealId = formString(formData, "sealId");
 
     if (!title) {
       return { ok: false, error: "发布标题不能为空" };
@@ -224,7 +225,19 @@ export async function quickPublishArticleAction(
     }
 
     const articleId = extractArticleId(res.data);
+    if (articleId && sealId) {
+      const sealRes = await client.rpc("apply_seal_to_article", {
+        actor_profile_id: admin.id,
+        target_article_id: articleId,
+        target_seal_id: sealId,
+        usage_reason: `快速发布门户公文：${title}`,
+      });
+      if (sealRes.error) {
+        return { ok: false, error: `文章已发布但加盖印章失败：${errorMessage(sealRes.error)}` };
+      }
+    }
     revalidatePortalViews(undefined, articleId);
+    revalidatePath("/admin/seals");
     return articleId
       ? { ok: true, articleId }
       : { ok: false, error: "发布成功但未返回文章编号" };
@@ -256,6 +269,8 @@ export async function updateAndRepublishArticleAction(
     const signOrgName = formString(formData, "signOrgName");
     const issueDate = formString(formData, "issueDate");
     const printOrgName = formString(formData, "printOrgName");
+    const hasSealField = formData.has("sealId");
+    const sealId = formString(formData, "sealId");
     const shouldRepublish = formString(formData, "shouldRepublish") !== "false";
 
     if (!articleId) {
@@ -297,7 +312,19 @@ export async function updateAndRepublishArticleAction(
     }
 
     const updatedId = extractArticleId(res.data) || articleId;
+    if (hasSealField) {
+      const sealRes = await client.rpc("apply_seal_to_article", {
+        actor_profile_id: admin.id,
+        target_article_id: updatedId,
+        target_seal_id: sealId || null,
+        usage_reason: sealId ? `修订门户公文加盖印章：${title}` : "",
+      });
+      if (sealRes.error) {
+        return { ok: false, error: `修订已保存但更新印章失败：${errorMessage(sealRes.error)}` };
+      }
+    }
     revalidatePortalViews(undefined, updatedId);
+    revalidatePath("/admin/seals");
     return { ok: true, articleId: updatedId };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
