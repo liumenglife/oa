@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ApprovalPanel } from "@/components/approval-panel";
 import { AttachmentManager } from "@/components/attachment-manager";
+import { BpmReadonlyGraph } from "@/components/bpm-readonly-graph";
 import { Sidebar } from "@/components/sidebar";
 import { WorkflowTrajectory } from "@/components/workflow-trajectory";
 import { documentStatusLabels } from "@/lib/approval";
@@ -46,6 +47,22 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
 
   const updateDraftFromDetailAction = async (formData: FormData) => {
     "use server";
+
+    if (document.templateFields && document.templateFields.length > 0) {
+      const nextFormData: Record<string, unknown> = {};
+      for (const field of document.templateFields) {
+        const raw = formData.get(`field_${field.key}`);
+        if (typeof raw === "string" && raw.trim() !== "") {
+          if (field.type === "number") {
+            const parsed = Number(raw);
+            nextFormData[field.key] = Number.isFinite(parsed) ? parsed : raw.trim();
+          } else {
+            nextFormData[field.key] = raw.trim();
+          }
+        }
+      }
+      formData.set("formDataJson", JSON.stringify(nextFormData));
+    }
 
     const result = await saveDocumentDraftAction(formData);
     if (!result.ok) {
@@ -110,6 +127,12 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
           </p>
         ) : null}
         <dl className="document-meta">
+          {document.templateName ? (
+            <div>
+              <dt>业务流程</dt>
+              <dd>{document.templateName}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>状态</dt>
             <dd>{documentStatusLabels[document.status]}</dd>
@@ -128,10 +151,72 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
             <h2 id="edit-draft-title">编辑公文内容</h2>
             <form className="document-form" action={updateDraftFromDetailAction}>
               <input type="hidden" name="documentId" value={document.id} />
+              {document.templateKey ? (
+                <input type="hidden" name="templateKey" value={document.templateKey} />
+              ) : null}
               <label>
                 <span>公文标题</span>
                 <input name="title" defaultValue={document.title} required />
               </label>
+              {document.templateFields && document.templateFields.length > 0 ? (
+                <div className="composer-dynamic-fields">
+                  <h3>{document.templateName ?? "业务表单"} · 业务字段</h3>
+                  <div className="composer-field-grid">
+                    {document.templateFields.map((field) => {
+                      const rawValue = document.formData?.[field.key];
+                      const defaultVal =
+                        rawValue !== undefined && rawValue !== null ? String(rawValue) : "";
+                      return (
+                        <label
+                          key={field.key}
+                          className={field.type === "textarea" ? "composer-field-full" : undefined}
+                        >
+                          <span>
+                            {field.label}
+                            {field.required ? " *" : ""}
+                          </span>
+                          {field.type === "select" ? (
+                            <select
+                              name={`field_${field.key}`}
+                              defaultValue={defaultVal}
+                              required={field.required}
+                            >
+                              <option value="">请选择</option>
+                              {(field.options ?? []).map((opt) => (
+                                <option key={opt} value={opt}>
+                                  {opt}
+                                </option>
+                              ))}
+                            </select>
+                          ) : field.type === "textarea" ? (
+                            <textarea
+                              name={`field_${field.key}`}
+                              defaultValue={defaultVal}
+                              rows={3}
+                              required={field.required}
+                            />
+                          ) : (
+                            <input
+                              name={`field_${field.key}`}
+                              type={
+                                field.type === "number"
+                                  ? "number"
+                                  : field.type === "date"
+                                    ? "date"
+                                    : "text"
+                              }
+                              step={field.type === "number" ? "any" : undefined}
+                              defaultValue={defaultVal}
+                              placeholder={field.placeholder}
+                              required={field.required}
+                            />
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
               <label>
                 <span>公文正文</span>
                 <textarea name="body" defaultValue={document.body} rows={8} required />
@@ -152,7 +237,28 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
             </form>
           </section>
         ) : (
-          <article className="document-body">{document.body}</article>
+          <>
+            {document.formData && Object.keys(document.formData).length > 0 ? (
+              <section className="list-panel" aria-labelledby="business-form-data-title">
+                <h2 id="business-form-data-title">{document.templateName ?? "业务表单"}明细</h2>
+                <dl className="document-meta business-form-dl">
+                  {(document.templateFields ?? Object.keys(document.formData).map((k) => ({ key: k, label: k, type: "text" as const }))).map((field) => {
+                    const value = document.formData?.[field.key];
+                    if (value === undefined || value === null || value === "") {
+                      return null;
+                    }
+                    return (
+                      <div key={field.key}>
+                        <dt>{field.label}</dt>
+                        <dd>{String(value)}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </section>
+            ) : null}
+            <article className="document-body">{document.body}</article>
+          </>
         )}
         <ApprovalPanel document={document} error={params?.error} />
         <AttachmentManager
@@ -160,6 +266,7 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
           initialAttachments={document.attachments}
           readOnly={!document.canSubmit}
         />
+        <BpmReadonlyGraph graph={document.workflowGraph} nodeRuns={document.workflowNodes} />
         <WorkflowTrajectory nodes={document.workflowNodes} />
         <section className="history-list" aria-labelledby="history-title">
           <h2 id="history-title">审批记录</h2>

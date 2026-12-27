@@ -58,12 +58,31 @@ function revalidateApprovalViews(documentId?: string) {
 
 export async function saveDocumentDraftAction(formData: FormData): Promise<DocumentMutationResult> {
   const profileId = await requireProfileId();
-  const result = await saveDocumentDraft(await createSupabaseServerClient(), profileId, {
+  const templateKey = formValue(formData, "templateKey");
+  const rawFormDataJson = formValue(formData, "formDataJson");
+  let parsedFormData: Record<string, unknown> | undefined;
+
+  if (rawFormDataJson) {
+    try {
+      const candidate = JSON.parse(rawFormDataJson);
+      if (candidate && typeof candidate === "object" && !Array.isArray(candidate)) {
+        parsedFormData = candidate as Record<string, unknown>;
+      }
+    } catch {
+      return { ok: false, error: "业务表单数据格式错误" };
+    }
+  }
+
+  const payload = {
     documentId: formValue(formData, "documentId") || null,
     title: formValue(formData, "title"),
     body: formValue(formData, "body"),
     urgency: formUrgency(formData),
-  });
+    ...(templateKey && templateKey !== "general_document" ? { templateKey } : {}),
+    ...(parsedFormData && Object.keys(parsedFormData).length > 0 ? { formData: parsedFormData } : {}),
+  };
+
+  const result = await saveDocumentDraft(await createSupabaseServerClient(), profileId, payload);
 
   if (result.ok) {
     revalidateDocumentViews(result.documentId);

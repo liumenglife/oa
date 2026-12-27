@@ -1,0 +1,272 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { previewWorkflowRoute } from "@/lib/bpm/engine";
+import {
+  bpmApprovalModeLabels,
+  bpmNodeTypeLabels,
+  type OrgDirectorySnapshot,
+} from "@/lib/bpm/types";
+import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
+import type { WorkflowTemplateRecord } from "@/lib/workflow-templates";
+
+const urgencyOptions = Object.entries(urgencyLabels) as [DocumentUrgency, string][];
+
+type DocumentComposerProps = {
+  templates: WorkflowTemplateRecord[];
+  directory: OrgDirectorySnapshot;
+  creatorId: string;
+  error?: string;
+  action: (formData: FormData) => Promise<void>;
+};
+
+export function DocumentComposer({
+  templates,
+  directory,
+  creatorId,
+  error,
+  action,
+}: DocumentComposerProps) {
+  const defaultTemplate =
+    templates.find((t) => t.key === "general_document") ?? templates[0];
+
+  const [selectedKey, setSelectedKey] = useState(defaultTemplate?.key ?? "general_document");
+  const [title, setTitle] = useState("");
+  const [urgency, setUrgency] = useState<DocumentUrgency>("normal");
+  const [customValues, setCustomValues] = useState<Record<string, string>>({});
+
+  const selectedTemplate = useMemo(
+    () => templates.find((t) => t.key === selectedKey) ?? defaultTemplate,
+    [defaultTemplate, selectedKey, templates],
+  );
+
+  const normalizedFormData = useMemo(() => {
+    if (!selectedTemplate) return {};
+    const out: Record<string, unknown> = {};
+    for (const field of selectedTemplate.fields) {
+      const raw = customValues[field.key];
+      if (raw === undefined || raw === "") {
+        continue;
+      }
+      if (field.type === "number") {
+        const parsed = Number(raw);
+        out[field.key] = Number.isFinite(parsed) ? parsed : raw;
+      } else {
+        out[field.key] = raw;
+      }
+    }
+    return out;
+  }, [customValues, selectedTemplate]);
+
+  const routePreview = useMemo(() => {
+    if (!selectedTemplate) return [];
+    try {
+      return previewWorkflowRoute(selectedTemplate.workflowGraph, {
+        documentId: "preview",
+        title: title || "新单据",
+        urgency,
+        creatorId,
+        formData: normalizedFormData,
+        directory,
+      });
+    } catch {
+      return [];
+    }
+  }, [creatorId, directory, normalizedFormData, selectedTemplate, title, urgency]);
+
+  const handleSelectTemplate = (key: string) => {
+    setSelectedKey(key);
+    setCustomValues({});
+  };
+
+  return (
+    <div className="composer-layout">
+      <div className="composer-main">
+        {templates.length > 1 ? (
+          <section className="list-panel composer-template-bar" aria-label="选择业务流程模板">
+            <h2>选择业务流程</h2>
+            <div className="template-card-grid">
+              {templates.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  className={
+                    tpl.key === selectedKey
+                      ? "template-select-card is-selected"
+                      : "template-select-card"
+                  }
+                  onClick={() => handleSelectTemplate(tpl.key)}
+                >
+                  <div className="template-select-card-head">
+                    <strong>{tpl.name}</strong>
+                    <span className="badge badge-neutral">v{tpl.version}</span>
+                  </div>
+                  <p>{tpl.description || "标准 BPM 审批流模板"}</p>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <form className="document-form" action={action}>
+          <input type="hidden" name="templateKey" value={selectedTemplate?.key ?? "general_document"} />
+          <input
+            type="hidden"
+            name="formDataJson"
+            value={
+              Object.keys(normalizedFormData).length > 0
+                ? JSON.stringify(normalizedFormData)
+                : ""
+            }
+          />
+
+          {error ? (
+            <p className="form-error" role="alert">
+              保存草稿失败：{error}
+            </p>
+          ) : null}
+
+          <label>
+            <span>公文 / 申请标题</span>
+            <input
+              name="title"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={
+                selectedTemplate?.key === "purchase_request"
+                  ? "例如：关于研发中心采购 5 台工作站的申请"
+                  : selectedTemplate?.key === "leave_request"
+                    ? "例如：个人年假申请（3天）"
+                    : "例如：关于 2026 年第二季度办公耗材采购预算的请示"
+              }
+              required
+            />
+          </label>
+
+          {selectedTemplate && selectedTemplate.fields.length > 0 ? (
+            <div className="composer-dynamic-fields">
+              <h3>{selectedTemplate.name} · 业务表单字段</h3>
+              <div className="composer-field-grid">
+                {selectedTemplate.fields.map((field) => (
+                  <label
+                    key={field.key}
+                    className={field.type === "textarea" ? "composer-field-full" : undefined}
+                  >
+                    <span>
+                      {field.label}
+                      {field.required ? " *" : ""}
+                    </span>
+                    {field.type === "select" ? (
+                      <select
+                        value={customValues[field.key] ?? ""}
+                        onChange={(e) =>
+                          setCustomValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                        }
+                        required={field.required}
+                      >
+                        <option value="">请选择</option>
+                        {(field.options ?? []).map((opt) => (
+                          <option key={opt} value={opt}>
+                            {opt}
+                          </option>
+                        ))}
+                      </select>
+                    ) : field.type === "textarea" ? (
+                      <textarea
+                        rows={3}
+                        value={customValues[field.key] ?? ""}
+                        onChange={(e) =>
+                          setCustomValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                        }
+                        placeholder={field.placeholder}
+                        required={field.required}
+                      />
+                    ) : (
+                      <input
+                        type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"}
+                        step={field.type === "number" ? "any" : undefined}
+                        value={customValues[field.key] ?? ""}
+                        onChange={(e) =>
+                          setCustomValues((prev) => ({ ...prev, [field.key]: e.target.value }))
+                        }
+                        placeholder={field.placeholder}
+                        required={field.required}
+                      />
+                    )}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <label>
+            <span>公文正文 / 事由说明</span>
+            <textarea
+              name="body"
+              placeholder="填写背景、申请事项、依据及期望审批意见"
+              rows={8}
+              required
+            />
+          </label>
+
+          <label>
+            <span>紧急程度</span>
+            <select
+              name="urgency"
+              value={urgency}
+              onChange={(e) => setUrgency(e.target.value as DocumentUrgency)}
+            >
+              {urgencyOptions.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="attachment-placeholder">
+            <strong>附件说明</strong>
+            <p>点击「保存草稿并继续」后将自动跳转至公文详情页，可在详情页上传附件并一键提交审批。</p>
+          </div>
+
+          <div className="form-actions">
+            <button type="submit">保存草稿并继续</button>
+            <Link className="text-action" href="/documents/drafts">
+              返回草稿箱
+            </Link>
+          </div>
+        </form>
+      </div>
+
+      <aside className="list-panel composer-preview" aria-labelledby="route-preview-title">
+        <div className="composer-preview-head">
+          <h2 id="route-preview-title">实时审批链预览</h2>
+          <small>依据组织树与当前表单数值实时动态推演</small>
+        </div>
+
+        <ol className="route-preview-list">
+          {routePreview.map((step, idx) => (
+            <li key={`${step.nodeId}-${idx}`} className={`route-preview-item type-${step.nodeType}`}>
+              <div className="route-preview-title">
+                <strong>{step.nodeName}</strong>
+                <span className="badge badge-neutral">{bpmNodeTypeLabels[step.nodeType]}</span>
+                {step.approvalMode ? (
+                  <span className="badge badge-accent">
+                    {bpmApprovalModeLabels[step.approvalMode]}
+                  </span>
+                ) : null}
+              </div>
+              {step.assigneeNames.length > 0 ? (
+                <p className="route-preview-assignees">
+                  {step.nodeType === "cc" ? "抄送对象" : "预计处理人"}：{step.assigneeNames.join("、")}
+                </p>
+              ) : null}
+              {step.note ? <small className="route-preview-note">{step.note}</small> : null}
+            </li>
+          ))}
+        </ol>
+      </aside>
+    </div>
+  );
+}
