@@ -54,7 +54,17 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   }
 
   const { id } = await context.params;
-  const result = await deleteDocumentAttachment(await createSupabaseServerClient(), session.user.id, id);
+  const client = await createSupabaseServerClient();
+  const { data: attRow } = await client.from("attachments").select("document_id").eq("id", id).maybeSingle();
+  if (attRow?.document_id) {
+    const { data: docRow } = await client.from("documents").select("status,creator_id").eq("id", attRow.document_id).maybeSingle();
+    const editableStatuses = new Set(["draft", "withdrawn", "rejected"]);
+    if (!docRow || !editableStatuses.has(String(docRow.status)) || docRow.creator_id !== session.user.id) {
+      return NextResponse.json({ ok: false, error: "公文已提交审批，当前为只读状态，如需删除附件请先撤回" }, { status: 403 });
+    }
+  }
+
+  const result = await deleteDocumentAttachment(client, session.user.id, id);
 
   if (!result.ok) {
     return NextResponse.json({ ok: false, error: result.error }, { status: 400 });

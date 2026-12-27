@@ -12,7 +12,6 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <main className="auth-shell">
       <section className="login-card" aria-labelledby="login-title">
-        <p className="eyebrow">Supabase Auth</p>
         <h1 id="login-title">登录 OA MVP</h1>
         <p className="intro">
           使用本地 Supabase 种子账号登录，成功后进入角色化工作台。

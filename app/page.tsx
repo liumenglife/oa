@@ -11,7 +11,6 @@ export default function Home() {
   return (
     <main className="shell">
       <section className="hero">
-        <p className="eyebrow">OA MVP Foundation</p>
         <h1>通用公文闭环工作台</h1>
         <p className="intro">
           当前骨架聚焦企业 OA 的最小可运行方向：围绕“起草、提交、两级审批、结果追踪”建立后续功能扩展的运行基线。

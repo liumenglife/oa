@@ -30,7 +30,6 @@ export function ApprovalPanel({ document, error }: ApprovalPanelProps) {
 
   return (
     <aside className="approval-panel" aria-labelledby="approval-panel-title">
-      <p className="eyebrow">Approval</p>
       <h2 id="approval-panel-title">审批处理</h2>
       {error ? <p className="form-error" role="alert">审批处理失败：{error}</p> : null}
       <div className="approval-actions">

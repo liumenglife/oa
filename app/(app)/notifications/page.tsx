@@ -17,7 +17,6 @@ export default async function NotificationsPage() {
     return (
       <main className="auth-shell">
         <section className="login-card" aria-labelledby="auth-required-title">
-          <p className="eyebrow">Authentication Required</p>
           <h1 id="auth-required-title">请先登录</h1>
           <p className="intro">未认证用户不会看到站内通知。</p>
           <div className="hero-actions">
@@ -43,7 +42,6 @@ export default async function NotificationsPage() {
       <section className="workbench document-page" aria-labelledby="notifications-title">
         <header className="page-header">
           <div>
-            <p className="eyebrow">Notifications</p>
             <h1 id="notifications-title">消息通知</h1>
             <p className="intro">仅展示当前登录用户真实收到的站内通知。</p>
           </div>

@@ -20,7 +20,6 @@ export default async function TodoTasksPage({ searchParams }: TodoTasksPageProps
     return (
       <main className="auth-shell">
         <section className="login-card" aria-labelledby="auth-required-title">
-          <p className="eyebrow">Authentication Required</p>
           <h1 id="auth-required-title">请先登录</h1>
           <p className="intro">未认证用户不会看到待办业务列表。</p>
           <div className="hero-actions">
@@ -55,7 +54,6 @@ export default async function TodoTasksPage({ searchParams }: TodoTasksPageProps
       <section className="workbench document-page" aria-labelledby="todo-title">
         <header className="page-header">
           <div>
-            <p className="eyebrow">Todo Tasks</p>
             <h1 id="todo-title">待办事项</h1>
             <p className="intro">仅展示分配给当前用户且尚未处理的真实审批任务。</p>
           </div>
@@ -69,7 +67,11 @@ export default async function TodoTasksPage({ searchParams }: TodoTasksPageProps
         <ul className="item-list">
           {items.map((item) => (
             <li key={item.id}>
-              <strong>{item.title}</strong>
+              <strong>
+                <Link className="item-title-link" href={`/documents/${item.documentId}`}>
+                  {item.title}
+                </Link>
+              </strong>
               <div className="item-meta-row">
                 <span className="badge badge-accent">{item.currentStep}</span>
                 <span className="badge badge-warning">{documentStatusLabels[item.status]}</span>

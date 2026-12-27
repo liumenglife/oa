@@ -29,7 +29,6 @@ export default async function MyDocumentsPage({ searchParams }: MyDocumentsPageP
     return (
       <main className="auth-shell">
         <section className="login-card" aria-labelledby="auth-required-title">
-          <p className="eyebrow">Authentication Required</p>
           <h1 id="auth-required-title">请先登录</h1>
           <p className="intro">未认证用户不会看到我发起的业务列表。</p>
           <div className="hero-actions">
@@ -48,7 +47,6 @@ export default async function MyDocumentsPage({ searchParams }: MyDocumentsPageP
       <section className="workbench document-page" aria-labelledby="mine-title">
         <header className="page-header">
           <div>
-            <p className="eyebrow">My Documents</p>
             <h1 id="mine-title">我发起的</h1>
             <p className="intro">只展示当前登录用户真实发起的公文，并允许在部门主管处理前撤回。</p>
           </div>
@@ -65,7 +63,11 @@ export default async function MyDocumentsPage({ searchParams }: MyDocumentsPageP
         <ul className="item-list">
           {items.map((item) => (
             <li key={item.id}>
-              <strong>{item.title}</strong>
+              <strong>
+                <Link className="item-title-link" href={`/documents/${item.id}`}>
+                  {item.title}
+                </Link>
+              </strong>
               <div className="item-meta-row">
                 <span className="badge badge-neutral">{item.currentStep}</span>
                 <span className={item.status === "approved" ? "badge badge-success" : "badge badge-accent"}>

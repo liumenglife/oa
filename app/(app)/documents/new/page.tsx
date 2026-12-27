@@ -19,7 +19,6 @@ export default async function NewDocumentPage({ searchParams }: NewDocumentPageP
       <section className="workbench document-page" aria-labelledby="new-document-title">
         <header className="page-header">
           <div>
-            <p className="eyebrow">General OA Document</p>
             <h1 id="new-document-title">起草通用公文</h1>
             <p className="intro">
               填写公文标题、正文与紧急程度后保存为草稿，系统将自动跳转至详情页以便上传附件或提交审批。

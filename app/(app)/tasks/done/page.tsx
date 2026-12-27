@@ -13,7 +13,6 @@ export default async function DoneTasksPage() {
     return (
       <main className="auth-shell">
         <section className="login-card" aria-labelledby="auth-required-title">
-          <p className="eyebrow">Authentication Required</p>
           <h1 id="auth-required-title">请先登录</h1>
           <p className="intro">未认证用户不会看到已办业务列表。</p>
           <div className="hero-actions">
@@ -32,7 +31,6 @@ export default async function DoneTasksPage() {
       <section className="workbench document-page" aria-labelledby="done-title">
         <header className="page-header">
           <div>
-            <p className="eyebrow">Completed Tasks</p>
             <h1 id="done-title">已办事项</h1>
             <p className="intro">仅展示当前用户已经通过或驳回的真实审批任务。</p>
           </div>
@@ -45,7 +43,11 @@ export default async function DoneTasksPage() {
         <ul className="item-list">
           {items.map((item) => (
             <li key={item.id}>
-              <strong>{item.title}</strong>
+              <strong>
+                <Link className="item-title-link" href={`/documents/${item.documentId}`}>
+                  {item.title}
+                </Link>
+              </strong>
               <div className="item-meta-row">
                 <span className="badge badge-accent">{item.currentStep}</span>
                 <span className="badge badge-neutral">{documentStatusLabels[item.status]}</span>
