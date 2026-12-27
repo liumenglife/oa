@@ -125,6 +125,7 @@ export type OrgDirectoryPosition = {
 export type OrgDirectoryProfile = {
   id: string;
   name: string;
+  email?: string;
   departmentId: string | null;
   directManagerId: string | null;
   roleKeys: string[];

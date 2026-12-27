@@ -471,4 +471,19 @@ describe("supabase migrations", () => {
     expect(sql).toContain("portal.article_republished");
     expect(sql).toContain("portal.article_updated");
   });
+
+  it("ships external api clients, idempotency keys, webhook deliveries and service_role RPC in 0023 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260525_0023_open_api_and_webhooks.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("create table if not exists public.external_api_clients");
+    expect(sql).toContain("create table if not exists public.external_idempotency_keys");
+    expect(sql).toContain("create table if not exists public.external_webhook_deliveries");
+    expect(sql).toContain("add column if not exists external_client_id");
+    expect(sql).toContain("service_create_and_start_external_document");
+    expect(sql).toContain("from public, authenticated, anon");
+    expect(sql).toContain("to service_role");
+  });
 });
