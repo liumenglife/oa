@@ -1,0 +1,54 @@
+name: CI 质量门禁与生产构建
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-build:
+    name: 代码规范、类型检查、单元测试与生产构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: 检出仓库代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: 配置 Node.js 与 pnpm 缓存
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+
+      - name: 安装锁定依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 代码规范检查 (lint)
+        run: pnpm run lint
+
+      - name: TypeScript 类型检查 (typecheck)
+        run: pnpm run typecheck
+
+      - name: 运行全部单元测试与迁移契约检查 (test)
+        run: pnpm test
+
+      - name: Next.js 生产构建校验 (build)
+        run: pnpm run build
