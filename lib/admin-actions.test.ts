@@ -21,7 +21,14 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/admin", () => ({
   addDepartment: vi.fn(),
+  addPosition: vi.fn(),
   createAdminManagedUser: vi.fn(),
+  createCustomRole: vi.fn(),
+  deleteDepartment: vi.fn(),
+  deletePosition: vi.fn(),
+  resetAdminUserPassword: vi.fn(),
+  updateAdminUserProfile: vi.fn(),
+  updateDepartment: vi.fn(),
   updateDepartmentManager: vi.fn(),
   updateUserAssignment: vi.fn(),
   validateUserAssignment: vi.fn(),
@@ -32,15 +39,48 @@ vi.mock("@/lib/admin", () => ({
 
 import { revalidatePath } from "next/cache";
 import { getCurrentSession } from "@/lib/auth";
-import { addDepartment, createAdminManagedUser, updateDepartmentManager, updateProfileDepartment, updateProfileRole, updateRolePermissions, updateUserAssignment, validateUserAssignment } from "@/lib/admin";
+import {
+  addDepartment,
+  addPosition,
+  createAdminManagedUser,
+  createCustomRole,
+  deleteDepartment,
+  resetAdminUserPassword,
+  updateAdminUserProfile,
+  updateDepartment,
+  updateDepartmentManager,
+  updateProfileDepartment,
+  updateProfileRole,
+  updateRolePermissions,
+  updateUserAssignment,
+  validateUserAssignment,
+} from "@/lib/admin";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { createDepartmentAction, createManagedUserAction, updateDepartmentManagerAction, updateRolePermissionsAction, updateUserAssignmentAction } from "@/lib/admin-actions";
+import {
+  createDepartmentAction,
+  createManagedUserAction,
+  createPositionAction,
+  createRoleAction,
+  deleteDepartmentAction,
+  resetAdminUserPasswordAction,
+  updateAdminUserProfileAction,
+  updateDepartmentAction,
+  updateDepartmentManagerAction,
+  updateRolePermissionsAction,
+  updateUserAssignmentAction,
+} from "@/lib/admin-actions";
 
 const mockedSession = vi.mocked(getCurrentSession);
 const mockedCreateClient = vi.mocked(createSupabaseServerClient);
 const mockedCreateServiceRoleClient = vi.mocked(createSupabaseServiceRoleClient);
 const mockedAddDepartment = vi.mocked(addDepartment);
+const mockedAddPosition = vi.mocked(addPosition);
 const mockedCreateAdminManagedUser = vi.mocked(createAdminManagedUser);
+const mockedCreateCustomRole = vi.mocked(createCustomRole);
+const mockedDeleteDepartment = vi.mocked(deleteDepartment);
+const mockedResetAdminUserPassword = vi.mocked(resetAdminUserPassword);
+const mockedUpdateAdminUserProfile = vi.mocked(updateAdminUserProfile);
+const mockedUpdateDepartment = vi.mocked(updateDepartment);
 const mockedUpdateDepartmentManager = vi.mocked(updateDepartmentManager);
 const mockedUpdateUserAssignment = vi.mocked(updateUserAssignment);
 const mockedValidateUserAssignment = vi.mocked(validateUserAssignment);
@@ -195,5 +235,37 @@ describe("admin actions", () => {
     await expect(updateDepartmentManagerAction(formData({ departmentId: "dept-1", managerId: "profile-2" }))).resolves.toEqual({ ok: true, departmentId: "dept-1" });
     expect(mockedUpdateDepartmentManager).toHaveBeenCalledWith({}, { departmentId: "dept-1", managerId: "profile-2" });
     expect(revalidatePath).toHaveBeenCalledWith("/admin/organization");
+  });
+
+  it("handles org tree edits, positions, user profile updates, password reset and custom roles", async () => {
+    mockedUpdateDepartment.mockResolvedValue({ ok: true, departmentId: "dept-1" });
+    await expect(
+      updateDepartmentAction(formData({ departmentId: "dept-1", name: "研发中心", orgType: "department", parentId: "", managerId: "p2", sortOrder: "2" })),
+    ).resolves.toEqual({ ok: true, departmentId: "dept-1" });
+
+    mockedDeleteDepartment.mockResolvedValue({ ok: true, departmentId: "dept-2" });
+    await expect(deleteDepartmentAction(formData({ departmentId: "dept-2" }))).resolves.toEqual({ ok: true, departmentId: "dept-2" });
+
+    mockedAddPosition.mockResolvedValue({ ok: true, positionId: "pos-1" });
+    await expect(createPositionAction(formData({ name: "财务复核", departmentId: "dept-1" }))).resolves.toEqual({ ok: true, positionId: "pos-1" });
+
+    mockedUpdateAdminUserProfile.mockResolvedValue({ ok: true, profileId: "p1" });
+    await expect(
+      updateAdminUserProfileAction(
+        formData({ profileId: "p1", name: "张三", departmentId: "dept-1", directManagerId: "p2", status: "active", roleId: "r1", positionIds: "pos-1" }),
+      ),
+    ).resolves.toEqual({ ok: true, profileId: "p1" });
+
+    mockedResetAdminUserPassword.mockResolvedValue({ ok: true, profileId: "p1" });
+    await expect(resetAdminUserPasswordAction(formData({ profileId: "p1", newPassword: "password456" }))).resolves.toEqual({
+      ok: true,
+      profileId: "p1",
+    });
+
+    mockedCreateCustomRole.mockResolvedValue({ ok: true, roleId: "role-fin" });
+    await expect(createRoleAction(formData({ key: "finance", name: "财务审核", description: "财务角色线" }))).resolves.toEqual({
+      ok: true,
+      roleId: "role-fin",
+    });
   });
 });
