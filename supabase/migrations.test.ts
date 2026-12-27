@@ -361,4 +361,23 @@ describe("supabase migrations", () => {
     expect(sql).toContain("get_org_directory");
     expect(sql).toContain("不能停用当前登录的管理员账号");
   });
+
+  it("ships BPM core tables, multi-task RLS, CC/reminder schema and transactional RPCs in 0016 migration", async () => {
+    const sql = await readFile(new URL("./migrations/20260518_0016_bpm_engine_core.sql", import.meta.url), "utf8");
+
+    expect(sql).toContain("create table if not exists public.workflow_instances");
+    expect(sql).toContain("create table if not exists public.workflow_node_runs");
+    expect(sql).toContain("create table if not exists public.document_cc_recipients");
+    expect(sql).toContain("create table if not exists public.document_reminders");
+    expect(sql).toContain("add column if not exists workflow_graph jsonb");
+    expect(sql).toContain("add column if not exists form_data jsonb");
+    expect(sql).toContain("add column if not exists active_instance_id uuid");
+    expect(sql).toContain("add column if not exists node_run_id uuid");
+    expect(sql).toContain("bpm_start_instance");
+    expect(sql).toContain("bpm_advance_task");
+    expect(sql).toContain("bpm_reject_task_to_draft");
+    expect(sql).toContain("bpm_withdraw_document");
+    expect(sql).toContain("BPM_CONFLICT_RETRY");
+    expect(sql).toContain("from public.document_cc_recipients cc");
+  });
 });

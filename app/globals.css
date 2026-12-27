@@ -1435,3 +1435,139 @@ textarea {
     background-position: -200% 0;
   }
 }
+
+/* BPM 全生命周期流程执行轨迹 */
+.workflow-trajectory .trajectory-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.workflow-trajectory .trajectory-header h2 {
+  margin-bottom: 0;
+}
+
+.workflow-trajectory .trajectory-header small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.trajectory-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.trajectory-node {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  padding: 0.875rem 1rem;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.trajectory-node.is-active {
+  border-left-color: var(--accent);
+  background: var(--surface);
+}
+
+.trajectory-node.is-completed {
+  border-left-color: var(--success);
+}
+
+.trajectory-node.is-returned {
+  border-left-color: var(--danger);
+}
+
+.trajectory-node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.trajectory-node-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.trajectory-step-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.trajectory-node-note {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+
+.trajectory-task-list {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.trajectory-task-row {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 0.5rem 0.75rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.trajectory-task-main {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.trajectory-seq {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trajectory-task-comment {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 0.8125rem;
+}
+
+.trajectory-task-row small,
+.trajectory-node-time {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.trajectory-node-time {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}

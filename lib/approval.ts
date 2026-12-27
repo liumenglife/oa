@@ -2,6 +2,7 @@ export type DocumentStatus =
   | "draft"
   | "in_department_review"
   | "in_final_review"
+  | "in_review"
   | "approved"
   | "withdrawn"
   | "rejected";
@@ -35,6 +36,7 @@ export const documentStatusLabels: Record<DocumentStatus, string> = {
   draft: "草稿",
   in_department_review: "部门主管审批中",
   in_final_review: "行政终审中",
+  in_review: "审批中",
   approved: "已完成",
   withdrawn: "已撤回",
   rejected: "已驳回",

@@ -103,5 +103,19 @@ describe("notifications service", () => {
         body: "关于采购的请示 已被驳回，请修改后重新提交。",
       }),
     ).toBe("关于采购的请示");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "公文已退回起草",
+        body: "关于采购的请示 已被退回起草节点，请修改后重新提交。",
+      }),
+    ).toBe("关于采购的请示");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "公文抄送通知",
+        body: "关于采购的请示 已抄送给您，可前往查看详情。",
+      }),
+    ).toBe("关于采购的请示");
   });
 });
