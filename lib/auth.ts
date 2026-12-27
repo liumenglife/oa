@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Role } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigError } from "@/lib/supabase/config";
@@ -122,7 +123,7 @@ export async function resolveSessionFromSupabaseUser(
   };
 }
 
-export async function getCurrentSession(): Promise<AppSession> {
+const loadCurrentSession = cache(async (): Promise<AppSession> => {
   let supabase;
 
   try {
@@ -149,4 +150,8 @@ export async function getCurrentSession(): Promise<AppSession> {
   });
 
   return session;
+});
+
+export async function getCurrentSession(): Promise<AppSession> {
+  return loadCurrentSession();
 }
