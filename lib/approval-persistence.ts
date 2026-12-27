@@ -1,0 +1,73 @@
+export type ApprovalMutationResult = { ok: true; documentId: string } | { ok: false; error: string };
+
+export type ApprovalPersistenceClient = {
+  rpc?: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+};
+
+function errorMessage(error: unknown) {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  if (typeof error === "object" && error && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return "数据库操作失败";
+}
+
+function documentIdFromRpc(data: unknown) {
+  if (Array.isArray(data)) {
+    return documentIdFromRpc(data[0]);
+  }
+  if (typeof data === "string") {
+    return data;
+  }
+  if (typeof data === "object" && data && "saved_document_id" in data && typeof data.saved_document_id === "string") {
+    return data.saved_document_id;
+  }
+  return "";
+}
+
+async function callApprovalRpc(client: ApprovalPersistenceClient, fn: string, args: Record<string, unknown>): Promise<ApprovalMutationResult> {
+  const result = await client.rpc?.(fn, args);
+  if (!result) {
+    return { ok: false, error: "数据库操作失败" };
+  }
+  if (result.error) {
+    return { ok: false, error: errorMessage(result.error) };
+  }
+
+  const documentId = documentIdFromRpc(result.data);
+  return documentId ? { ok: true, documentId } : { ok: false, error: "数据库操作失败" };
+}
+
+export async function approveDocumentTask(client: ApprovalPersistenceClient, actorProfileId: string, taskId: string): Promise<ApprovalMutationResult> {
+  if (!taskId) {
+    return { ok: false, error: "审批任务不能为空" };
+  }
+
+  return callApprovalRpc(client, "approve_document_task", {
+    actor_profile_id: actorProfileId,
+    task_id: taskId,
+  });
+}
+
+export async function rejectDocumentTask(
+  client: ApprovalPersistenceClient,
+  actorProfileId: string,
+  taskId: string,
+  comment: string,
+): Promise<ApprovalMutationResult> {
+  const normalizedComment = comment.trim();
+  if (!taskId) {
+    return { ok: false, error: "审批任务不能为空" };
+  }
+  if (!normalizedComment) {
+    return { ok: false, error: "驳回意见不能为空" };
+  }
+
+  return callApprovalRpc(client, "reject_document_task", {
+    actor_profile_id: actorProfileId,
+    task_id: taskId,
+    comment: normalizedComment,
+  });
+}
