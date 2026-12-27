@@ -380,4 +380,19 @@ describe("supabase migrations", () => {
     expect(sql).toContain("BPM_CONFLICT_RETRY");
     expect(sql).toContain("from public.document_cc_recipients cc");
   });
+
+  it("ships workflow template management RPCs, form_data draft RPC and 3 demo BPM templates in 0017 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260519_0017_workflow_templates_and_form_data.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("save_document_draft_with_form");
+    expect(sql).toContain("admin_save_workflow_template");
+    expect(sql).toContain("admin_toggle_workflow_template");
+    expect(sql).toContain("'purchase_request'");
+    expect(sql).toContain("'leave_request'");
+    expect(sql).toContain("'finance_audit'");
+    expect(sql).toContain("countersign");
+  });
 });

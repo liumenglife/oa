@@ -1,6 +1,7 @@
 import { documentStatusLabels, type DocumentStatus } from "@/lib/approval";
-import type { BpmApprovalMode, BpmNodeType, WorkflowNodeRunStatus } from "@/lib/bpm/types";
+import type { BpmApprovalMode, BpmNodeType, BpmWorkflowGraph, WorkflowNodeRunStatus } from "@/lib/bpm/types";
 import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
+import { normalizeTemplateFields, type WorkflowTemplateField } from "@/lib/workflow-templates";
 
 export type DocumentListItem = {
   id: string;
@@ -50,6 +51,11 @@ export type DocumentDetail = DocumentListItem & {
   currentTaskId: string | null;
   canApprove: boolean;
   attachments: DocumentAttachmentItem[];
+  templateKey?: string;
+  templateName?: string;
+  templateFields?: WorkflowTemplateField[];
+  formData?: Record<string, unknown>;
+  workflowGraph?: BpmWorkflowGraph;
   workflowNodes?: WorkflowTrajectoryNode[];
   history: {
     id: string;
@@ -74,6 +80,13 @@ export type ApprovalTaskListItem = {
   decision: string;
 };
 
+type DocumentTemplateEmbed = {
+  key?: string | null;
+  name?: string | null;
+  fields?: unknown;
+  workflow_graph?: unknown;
+};
+
 type DocumentRow = {
   id: string;
   title: string;
@@ -85,6 +98,8 @@ type DocumentRow = {
   creator_id: string;
   current_task_id?: string | null;
   active_instance_id?: string | null;
+  form_data?: Record<string, unknown> | null;
+  document_templates?: DocumentTemplateEmbed | DocumentTemplateEmbed[] | null;
   profiles?: { name?: string } | { name?: string }[] | null;
 };
 
@@ -307,9 +322,23 @@ function buildNodeRunNote(row: WorkflowNodeRunRow): string {
   return "";
 }
 
+function extractWorkflowGraph(raw: unknown): BpmWorkflowGraph | undefined {
+  if (
+    raw &&
+    typeof raw === "object" &&
+    "nodes" in raw &&
+    "edges" in raw &&
+    Array.isArray((raw as BpmWorkflowGraph).nodes) &&
+    Array.isArray((raw as BpmWorkflowGraph).edges)
+  ) {
+    return raw as BpmWorkflowGraph;
+  }
+  return undefined;
+}
+
 export async function getDocumentDetail(client: DocumentQueryClient, documentId: string, profileId: string): Promise<DocumentDetail | null> {
   const result = await query(client.from("documents"))
-    .select("id,title,body,urgency,status,current_step,current_task_id,active_instance_id,updated_at,creator_id,profiles(name)")
+    .select("id,title,body,urgency,status,current_step,current_task_id,active_instance_id,form_data,updated_at,creator_id,profiles(name),document_templates(key,name,fields,workflow_graph)")
     .eq("id", documentId)
     .maybeSingle();
 
@@ -321,6 +350,16 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
   }
 
   const docRow = result.data as DocumentRow;
+  const embeddedTemplate = Array.isArray(docRow.document_templates)
+    ? docRow.document_templates[0]
+    : docRow.document_templates;
+  const templateKey = embeddedTemplate?.key ?? undefined;
+  const templateName = embeddedTemplate?.name ?? undefined;
+  const templateFields = embeddedTemplate
+    ? normalizeTemplateFields(embeddedTemplate.fields, templateKey)
+    : undefined;
+  let workflowGraph = extractWorkflowGraph(embeddedTemplate?.workflow_graph);
+
   const [attachments, tasks] = await Promise.all([
     readRows<AttachmentRow>(query(client.from("attachments")).select("id,file_name,content_type,size_bytes").eq("document_id", documentId).order("created_at", { ascending: true })),
     readRows<ApprovalTaskRow>(query(client.from("approval_tasks")).select("id,assignee_id,step_key,step_name,node_run_id,sequence_no,task_status,decision,comment,acted_at,profiles!approval_tasks_assignee_id_fkey(name)").eq("document_id", documentId).order("created_at", { ascending: true })),
@@ -330,7 +369,11 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
   let instanceHasHandledTask = false;
 
   if (docRow.active_instance_id) {
-    const [nodeRuns, ccRows] = await Promise.all([
+    const [instanceRes, nodeRuns, ccRows] = await Promise.all([
+      query(client.from("workflow_instances"))
+        .select("graph_snapshot")
+        .eq("id", docRow.active_instance_id)
+        .maybeSingle(),
       readRows<WorkflowNodeRunRow>(
         query(client.from("workflow_node_runs"))
           .select("id,instance_id,node_id,node_type,node_name,approval_mode,status,metadata,entered_at,completed_at")
@@ -344,6 +387,13 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
           .order("created_at", { ascending: true }),
       ),
     ]);
+
+    const snapshotGraph = extractWorkflowGraph(
+      (instanceRes.data as { graph_snapshot?: unknown } | null)?.graph_snapshot,
+    );
+    if (snapshotGraph) {
+      workflowGraph = snapshotGraph;
+    }
 
     const instanceRunIds = new Set(nodeRuns.map((nr) => nr.id));
     instanceHasHandledTask = tasks.some(
@@ -421,6 +471,13 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
       contentType: attachment.content_type ?? "application/octet-stream",
       sizeBytes: typeof attachment.size_bytes === "number" ? attachment.size_bytes : 0,
     })),
+    ...(templateKey ? { templateKey } : {}),
+    ...(templateName ? { templateName } : {}),
+    ...(templateFields && templateFields.length > 0 ? { templateFields } : {}),
+    ...(docRow.form_data && typeof docRow.form_data === "object" && Object.keys(docRow.form_data).length > 0
+      ? { formData: docRow.form_data }
+      : {}),
+    ...(workflowGraph ? { workflowGraph } : {}),
     ...(workflowNodes ? { workflowNodes } : {}),
     history: tasks.map((task) => ({
       id: task.id,

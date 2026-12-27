@@ -1,5 +1,15 @@
-import { randomUUID } from "node:crypto";
 import type { DocumentStatus } from "@/lib/approval";
+
+function defaultGenerateId(): string {
+  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 import { selectConditionOutgoingEdge } from "@/lib/bpm/condition-evaluator";
 import { resolveAssignees } from "@/lib/bpm/org-resolver";
 import type {
@@ -618,7 +628,7 @@ function deriveOutcome(state: WorkingState, context: BpmEvaluationContext): {
 }
 
 export function startWorkflow(input: StartWorkflowInput): BpmTransitionPlan {
-  const { graph, context, generateId = () => randomUUID() } = input;
+  const { graph, context, generateId = defaultGenerateId } = input;
   const validation = validateWorkflowGraph(graph);
   if (!validation.ok) {
     throw new Error(validation.error);
@@ -676,7 +686,7 @@ export function completeApprovalTask(input: CompleteApprovalTaskInput): BpmTrans
     actorProfileId,
     taskId,
     comment = "",
-    generateId = () => randomUUID(),
+    generateId = defaultGenerateId,
   } = input;
 
   const { nodesById, outgoingBySource } = indexGraph(graph);
