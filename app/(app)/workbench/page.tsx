@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
+import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
 import { markNotificationReadAction } from "@/lib/document-actions";
-import { formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
+import { documentUrgencyLabel, listTodoApprovalTasks } from "@/lib/document-queries";
+import { extractNotificationDocumentTitle, formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
 import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCurrentUserWorkbenchSummary } from "@/lib/workbench-queries";
@@ -36,12 +38,25 @@ export default async function WorkbenchPage() {
   }
 
   const supabase = await createSupabaseServerClient();
-  const counts = await getCurrentUserWorkbenchSummary(supabase, session.user.id);
+  const [counts, todoTasks] = await Promise.all([
+    getCurrentUserWorkbenchSummary(supabase, session.user.id),
+    listTodoApprovalTasks(supabase, session.user.id),
+  ]);
+  const activeTaskIds = new Set(todoTasks.map((task) => task.id));
   let notices: Awaited<ReturnType<typeof listCurrentUserNotifications>> = [];
   let notificationError = "";
 
   try {
-    notices = await listCurrentUserNotifications(supabase, session.user.id);
+    const rawNotices = await listCurrentUserNotifications(supabase, session.user.id);
+    notices = rawNotices.filter((notice) => {
+      if (notice.title === "公文已撤回") {
+        return false;
+      }
+      if (notice.approvalTaskId && !activeTaskIds.has(notice.approvalTaskId)) {
+        return false;
+      }
+      return true;
+    });
   } catch (error) {
     notificationError = errorMessage(error);
   }
@@ -75,6 +90,40 @@ export default async function WorkbenchPage() {
             </Link>
           ))}
         </div>
+        <section className="list-panel" aria-labelledby="workbench-todo-title">
+          <div className="attachment-header">
+            <h2 id="workbench-todo-title">待我审批</h2>
+            <Link className="text-action" href="/tasks/todo">
+              查看全部待办
+            </Link>
+          </div>
+          {todoTasks.length === 0 ? (
+            <p className="empty-state">当前暂无到达您节点、需要审批的公文。</p>
+          ) : (
+            <ul className="item-list">
+              {todoTasks.map((task) => (
+                <li key={task.id}>
+                  <strong>
+                    <Link className="item-title-link" href={`/documents/${task.documentId}`}>
+                      {task.title}
+                    </Link>
+                  </strong>
+                  <div className="item-meta-row">
+                    <span className="badge badge-accent">{task.currentStep}</span>
+                    <span className="badge badge-warning">{documentStatusLabels[task.status]}</span>
+                    <span className="badge badge-neutral">{documentUrgencyLabel(task.urgency)}</span>
+                  </div>
+                  <small>发起人：{task.creatorName} · 提交时间：{task.handledAt}</small>
+                  <div className="form-actions">
+                    <Link className="text-action" href={`/documents/${task.documentId}`}>
+                      查看详情并审批
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
         <section className="list-panel" aria-labelledby="notice-title">
           <h2 id="notice-title">站内通知</h2>
           {notificationError ? <p className="form-error" role="alert">通知加载失败：{notificationError}</p> : null}
@@ -82,33 +131,45 @@ export default async function WorkbenchPage() {
             <p className="empty-state">暂无当前用户真实收到的最新站内通知。</p>
           ) : (
             <ul className="item-list">
-              {notices.map((notice) => (
-                <li key={notice.id}>
-                  <div className="item-meta-row">
-                    <strong>{formatNotification(notice)}</strong>
-                    <span className={notice.read ? "badge badge-neutral" : "badge badge-accent"}>
-                      {notice.read ? "已读" : "未读"}
-                    </span>
-                  </div>
-                  <span>{notice.body}</span>
-                  <small>{notice.createdAt}</small>
-                  <div className="form-actions">
-                    {notice.documentId ? (
-                      <Link className="text-action" href={`/documents/${notice.documentId}`}>
-                        查看公文
-                      </Link>
-                    ) : null}
-                    {!notice.read ? (
-                      <form action={markNotificationReadAction}>
-                        <input type="hidden" name="notificationId" value={notice.id} />
-                        <button type="submit" className="inline-action-btn subtle-btn">
-                          标为已读
-                        </button>
-                      </form>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
+              {notices.map((notice) => {
+                const displayTitle = extractNotificationDocumentTitle(notice);
+                return (
+                  <li key={notice.id}>
+                    <div className="item-meta-row">
+                      <strong>
+                        {notice.documentId ? (
+                          <Link className="item-title-link" href={`/documents/${notice.documentId}`}>
+                            {displayTitle}
+                          </Link>
+                        ) : (
+                          displayTitle
+                        )}
+                      </strong>
+                      <span className="badge badge-neutral">{formatNotification(notice)}</span>
+                      <span className={notice.read ? "badge badge-neutral" : "badge badge-accent"}>
+                        {notice.read ? "已读" : "未读"}
+                      </span>
+                    </div>
+                    <span>{notice.body}</span>
+                    <small>{notice.createdAt}</small>
+                    <div className="form-actions">
+                      {notice.documentId ? (
+                        <Link className="text-action" href={`/documents/${notice.documentId}`}>
+                          查看公文
+                        </Link>
+                      ) : null}
+                      {!notice.read ? (
+                        <form action={markNotificationReadAction}>
+                          <input type="hidden" name="notificationId" value={notice.id} />
+                          <button type="submit" className="inline-action-btn subtle-btn">
+                            标为已读
+                          </button>
+                        </form>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

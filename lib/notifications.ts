@@ -83,6 +83,28 @@ export function formatNotification(notification: Pick<Notification, "title">) {
   return notification.title;
 }
 
+export function extractNotificationDocumentTitle(notification: Pick<Notification, "title" | "body">) {
+  const body = notification.body.trim();
+  const suffixPatterns = [
+    /\s*需要处理[。.]?$/,
+    /\s*已由发起人撤回[。.]?$/,
+    /\s*已通过.*$/,
+    /\s*已被驳回.*$/,
+    /\s*已流转.*$/,
+  ];
+
+  for (const pattern of suffixPatterns) {
+    if (pattern.test(body)) {
+      const extracted = body.replace(pattern, "").trim();
+      if (extracted) {
+        return extracted;
+      }
+    }
+  }
+
+  return body || notification.title;
+}
+
 export async function markNotificationRead(
   client: NotificationQueryClient,
   notificationId: string,
