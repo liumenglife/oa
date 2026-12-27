@@ -16,6 +16,8 @@ import { requireAuthenticatedRole } from "@/lib/document-access";
 import { approvalDecisionLabel, documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
 import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
 import { roleLabels } from "@/lib/permissions";
+import { getPublishedArticleByDocumentId } from "@/lib/portal";
+import { unpublishArticleAction } from "@/lib/portal-actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadOrgDirectory } from "@/lib/workflow-templates";
 
@@ -23,7 +25,7 @@ const urgencyOptions = Object.entries(urgencyLabels) as [DocumentUrgency, string
 
 type DocumentDetailPageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ error?: string; saved?: string; ccNotice?: string; ccError?: string }>;
+  searchParams?: Promise<{ error?: string; saved?: string; ccNotice?: string; ccError?: string; published?: string }>;
 };
 
 export default async function DocumentDetailPage({ params: routeParams, searchParams }: DocumentDetailPageProps) {
@@ -35,11 +37,24 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
     notFound();
   }
   const supabase = await createSupabaseServerClient();
-  const document = await getDocumentDetail(supabase, id, profileId);
+  const [document, publishedArticle] = await Promise.all([
+    getDocumentDetail(supabase, id, profileId),
+    getPublishedArticleByDocumentId(supabase, id),
+  ]);
 
   if (!document) {
     notFound();
   }
+
+  const unpublishFromDetailAction = async (formData: FormData) => {
+    "use server";
+
+    const result = await unpublishArticleAction(formData);
+    if (!result.ok) {
+      redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
+    }
+    redirect(`/documents/${id}?published=unpublished`);
+  };
 
   const isFreeFlowDraft = document.canSubmit && document.templateFlowMode === "free_flow";
   const orgDirectoryForDraft = isFreeFlowDraft
@@ -142,6 +157,42 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
           <p className="form-success" role="status">
             草稿内容已更新。你可以继续上传附件或点击右上角「提交审批」。
           </p>
+        ) : null}
+        {params?.published === "1" ? (
+          <p className="form-success" role="status">
+            公文已确认发布至企业门户首页并完成终审归档。
+          </p>
+        ) : null}
+        {params?.published === "unpublished" ? (
+          <p className="form-success" role="status">
+            该公文已从企业门户首页下架。
+          </p>
+        ) : null}
+        {publishedArticle && publishedArticle.status === "published" ? (
+          <div className="published-banner" role="status">
+            <div>
+              <strong>已发布至企业门户首页</strong>
+              <span>
+                栏目：{publishCategoryLabels[publishedArticle.category]}
+                {publishedArticle.docNumber ? ` · 文号：${publishedArticle.docNumber}` : ""}
+                {" · "}阅读：{publishedArticle.viewCount} 人
+              </span>
+            </div>
+            <div className="published-banner-actions">
+              <Link className="inline-action-btn" href={`/portal/${publishedArticle.id}`}>
+                查看正式发文页
+              </Link>
+              {role === "admin" ? (
+                <form action={unpublishFromDetailAction}>
+                  <input type="hidden" name="articleId" value={publishedArticle.id} />
+                  <input type="hidden" name="documentId" value={document.id} />
+                  <button type="submit" className="secondary-btn">
+                    下架撤回发布
+                  </button>
+                </form>
+              ) : null}
+            </div>
+          </div>
         ) : null}
         {params?.error && !document.canApprove ? (
           <p className="form-error" role="alert">

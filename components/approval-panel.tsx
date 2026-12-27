@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { PublishScopeFields } from "@/components/publish-scope-fields";
 import { getCurrentSession } from "@/lib/auth";
+import { ADMIN_PUBLISH_CONFIRM_NODE_ID } from "@/lib/bpm/free-flow";
 import {
   approveDocumentTaskAction,
   rejectDocumentTaskAction,
@@ -8,6 +10,7 @@ import {
 } from "@/lib/document-actions";
 import type { DocumentDetail } from "@/lib/document-queries";
 import { buildOrgTree, flattenOrgTree } from "@/lib/org-tree";
+import { publishDocumentOnApproveAction } from "@/lib/portal-actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadOrgDirectory } from "@/lib/workflow-templates";
 
@@ -32,6 +35,10 @@ export async function ApprovalPanel({ document, error }: ApprovalPanelProps) {
   ]);
 
   const currentProfileId = session.user?.id ?? "";
+  const isAdminPublishConfirmNode =
+    session.user?.role === "admin" &&
+    document.currentTaskStepKey === ADMIN_PUBLISH_CONFIRM_NODE_ID;
+
   const flatOrgNodes = flattenOrgTree(buildOrgTree(directory.departments));
   const transferableProfiles = directory.profiles.filter(
     (p) => p.id !== currentProfileId && p.id !== document.creatorId,
@@ -43,6 +50,14 @@ export async function ApprovalPanel({ document, error }: ApprovalPanelProps) {
 
   const approveTask = async (formData: FormData) => {
     "use server";
+
+    if (isAdminPublishConfirmNode) {
+      const publishResult = await publishDocumentOnApproveAction(formData);
+      if (!publishResult.ok) {
+        redirect(`/documents/${document.id}?error=${encodeURIComponent(publishResult.error)}`);
+      }
+      redirect(`/documents/${document.id}?published=1`);
+    }
 
     const result = await approveDocumentTaskAction(formData);
     if (!result.ok) {
@@ -82,7 +97,14 @@ export async function ApprovalPanel({ document, error }: ApprovalPanelProps) {
 
   return (
     <aside className="approval-panel" aria-labelledby="approval-panel-title">
-      <h2 id="approval-panel-title">审批处理</h2>
+      <h2 id="approval-panel-title">
+        {isAdminPublishConfirmNode ? "OA 管理员确认发布" : "审批处理"}
+      </h2>
+      {isAdminPublishConfirmNode ? (
+        <p className="intro">
+          请核定本公文的正式文号、发布栏目、可见组织范围与置顶标识。确认发布后将同步展示在企业门户首页（普通读者仅见正式发文与附件，不展示内部审批意见）。
+        </p>
+      ) : null}
       {error ? (
         <p className="form-error" role="alert">
           审批处理失败：{error}
@@ -90,18 +112,38 @@ export async function ApprovalPanel({ document, error }: ApprovalPanelProps) {
       ) : null}
 
       <form className="approval-actions" action={approveTask}>
+        <input type="hidden" name="documentId" value={document.id} />
         <input type="hidden" name="taskId" value={document.currentTaskId} />
+
+        {isAdminPublishConfirmNode ? (
+          <PublishScopeFields
+            defaultCategory={document.publishConfig?.category ?? "notice"}
+            defaultScopeType={document.publishConfig?.scopeType ?? "all"}
+            defaultScopeDepartmentIds={document.publishConfig?.scopeDepartmentIds ?? []}
+            defaultDocNumber={document.publishConfig?.docNumber ?? ""}
+            defaultIsPinned={Boolean(document.publishConfig?.isPinned)}
+            defaultCoverImageUrl={document.publishConfig?.coverImageUrl ?? ""}
+            orgOptions={flatOrgNodes.map((o) => ({ id: o.id, pathLabel: o.pathLabel }))}
+          />
+        ) : null}
+
         <label>
-          审批意见（通过时选填，退回时必填）
+          审批意见（{isAdminPublishConfirmNode ? "确认发布时选填" : "通过时选填"}，退回时必填）
           <textarea
             name="comment"
-            placeholder="可填写审批意见，如“同意采购”；若退回请填写退回原因。"
+            placeholder={
+              isAdminPublishConfirmNode
+                ? "可填写核发说明，如“已核定文号并同意全集团发布”；若退回请填写退回原因。"
+                : "可填写审批意见，如“同意采购”；若退回请填写退回原因。"
+            }
             rows={3}
           />
         </label>
 
         <div className="approval-decision-bar">
-          <button type="submit">通过</button>
+          <button type="submit">
+            {isAdminPublishConfirmNode ? "确认发布并终审通过" : "通过"}
+          </button>
 
           <div className="approval-return-group">
             <select

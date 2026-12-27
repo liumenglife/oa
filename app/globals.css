@@ -2573,6 +2573,138 @@ textarea {
   padding-left: 1.375rem;
 }
 
+/* 第 3 批 PR 2: 确认发布核定、已发布状态条与正式发文脱敏阅读页 */
+.publish-fields-box {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  padding: 0.875rem 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.published-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.875rem;
+  flex-wrap: wrap;
+  border: 1px solid #bbf7d0;
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.published-banner strong {
+  display: block;
+  color: var(--success);
+  font-size: 0.875rem;
+}
+
+.published-banner span {
+  color: var(--secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.published-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.portal-reader {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: 2rem 2.5rem;
+  max-width: 900px;
+  display: grid;
+  gap: 1rem;
+}
+
+.portal-reader.is-red-header {
+  border-top: 4px solid #dc2626;
+}
+
+.red-header-masthead {
+  text-align: center;
+  display: grid;
+  gap: 0.35rem;
+  padding-bottom: 0.5rem;
+}
+
+.red-header-org {
+  color: #dc2626;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.red-header-docno {
+  color: var(--secondary);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.red-header-divider {
+  border: none;
+  border-top: 2px solid #dc2626;
+  margin: 0.35rem 0 0;
+}
+
+.portal-reader-title {
+  font-size: 1.5rem;
+  line-height: 1.4;
+  margin: 0.25rem 0 0;
+}
+
+.portal-reader-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 0.875rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.portal-reader-cover {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  max-height: 360px;
+}
+
+.portal-reader-cover img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+  object-fit: cover;
+}
+
+.portal-reader-body {
+  color: var(--foreground);
+  font-size: 0.96875rem;
+  line-height: 1.9;
+  white-space: pre-wrap;
+  padding: 0.25rem 0;
+}
+
+.portal-reader-attachments {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.portal-reader-attachments h2 {
+  font-size: 0.9375rem;
+  margin: 0;
+}
+
 @media (max-width: 1120px) {
   .bpm-canvas-workspace {
     grid-template-columns: 1fr;
