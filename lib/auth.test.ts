@@ -47,7 +47,7 @@ describe("auth actions", () => {
     formData.set("password", "oa-mvp-password");
 
     await expect(loginWithClient(formData, { auth: { signInWithPassword, signOut: vi.fn() } })).rejects.toMatchObject({
-      digest: expect.stringContaining("/workbench"),
+      digest: expect.stringContaining("/home"),
     });
 
     expect(signInWithPassword).toHaveBeenCalledWith({

@@ -58,6 +58,7 @@ async function requireProfileId() {
 }
 
 function revalidateDocumentViews(documentId?: string) {
+  revalidatePath("/home");
   revalidatePath("/workbench");
   revalidatePath("/notifications");
   revalidatePath("/documents/drafts");

@@ -55,7 +55,7 @@ export async function loginWithClient(formData: FormData, client: AuthClient): P
   }
 
   revalidatePath("/", "layout");
-  redirect("/workbench");
+  redirect("/home");
 }
 
 export async function loginAction(formData: FormData): Promise<void> {
