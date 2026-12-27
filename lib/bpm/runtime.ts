@@ -1,4 +1,4 @@
-import { completeApprovalTask, startWorkflow } from "@/lib/bpm/engine";
+import { completeApprovalTask, returnToHistoryNode, startWorkflow } from "@/lib/bpm/engine";
 import type {
   ApprovalTaskState,
   ApprovalTaskStatus,
@@ -429,4 +429,145 @@ export async function withdrawBpmDocument(
 
   const savedId = documentIdFromRpc(rpcRes.data, documentId);
   return savedId ? { ok: true, documentId: savedId } : { ok: false, error: "撤回公文失败" };
+}
+
+export async function transferBpmTask(
+  client: BpmRuntimeClient,
+  actorProfileId: string,
+  taskId: string,
+  newAssigneeId: string,
+  comment?: string,
+): Promise<{ ok: true; documentId: string } | { ok: false; error: string }> {
+  if (!client.rpc) {
+    return { ok: false, error: "数据库操作失败" };
+  }
+
+  const rpcRes = await client.rpc("bpm_transfer_task", {
+    actor_profile_id: actorProfileId,
+    target_task_id: taskId,
+    new_assignee_id: newAssigneeId,
+    comment: comment?.trim() || null,
+  });
+
+  if (rpcRes.error) {
+    return { ok: false, error: errorMessage(rpcRes.error) };
+  }
+
+  const savedId = documentIdFromRpc(rpcRes.data);
+  return savedId ? { ok: true, documentId: savedId } : { ok: false, error: "转办任务失败" };
+}
+
+export async function returnBpmTaskToNode(
+  client: BpmRuntimeClient,
+  actorProfileId: string,
+  taskId: string,
+  targetNodeId: string,
+  comment: string,
+): Promise<BpmRuntimeResult> {
+  const normalizedTarget = targetNodeId.trim();
+  const normalizedComment = comment.trim();
+  if (!normalizedComment) {
+    return { ok: false, error: "退回意见不能为空" };
+  }
+  if (!normalizedTarget || normalizedTarget === "start") {
+    return rejectBpmTaskToDraft(client, actorProfileId, taskId, normalizedComment);
+  }
+  if (!client.from || !client.rpc) {
+    return { ok: false, error: "当前单据不支持退回至指定历史节点" };
+  }
+
+  const taskLookup = await query(client, "approval_tasks")
+    .select("id,document_id,node_run_id")
+    .eq("id", taskId)
+    .maybeSingle();
+
+  if (taskLookup.error) {
+    return { ok: false, error: errorMessage(taskLookup.error) };
+  }
+
+  const taskMeta = taskLookup.data as TaskLookupRow | null;
+  if (!taskMeta || !taskMeta.node_run_id) {
+    return { ok: false, error: "存量旧审批任务仅支持退回起草节点" };
+  }
+
+  const docRes = await query(client, "documents")
+    .select("id,title,urgency,status,creator_id,form_data,active_instance_id")
+    .eq("id", taskMeta.document_id)
+    .maybeSingle();
+
+  if (docRes.error) {
+    return { ok: false, error: errorMessage(docRes.error) };
+  }
+  const doc = docRes.data as DocumentInstanceRow | null;
+  if (!doc || !doc.active_instance_id) {
+    return { ok: false, error: "流程实例不存在或已结束" };
+  }
+
+  const [instanceRes, nodeRunsRes] = await Promise.all([
+    query(client, "workflow_instances")
+      .select("id,graph_snapshot,status")
+      .eq("id", doc.active_instance_id)
+      .maybeSingle(),
+    query(client, "workflow_node_runs")
+      .select("id,node_id,node_type,node_name,approval_mode,status,metadata")
+      .eq("instance_id", doc.active_instance_id)
+      .order("entered_at", { ascending: true }),
+  ]);
+
+  if (instanceRes.error || nodeRunsRes.error) {
+    return { ok: false, error: errorMessage(instanceRes.error ?? nodeRunsRes.error) };
+  }
+
+  const instance = instanceRes.data as InstanceRow | null;
+  if (!instance || !isWorkflowGraph(instance.graph_snapshot)) {
+    return { ok: false, error: "流程实例图定义缺失" };
+  }
+
+  const nodeRuns: WorkflowNodeRunState[] = ((nodeRunsRes.data as NodeRunRow[] | null) ?? []).map((nr) => ({
+    id: nr.id,
+    nodeId: nr.node_id,
+    nodeType: nr.node_type,
+    nodeName: nr.node_name,
+    approvalMode: nr.approval_mode,
+    status: nr.status,
+    metadata: nr.metadata && typeof nr.metadata === "object" ? nr.metadata : {},
+  }));
+
+  try {
+    const directory = await fetchOrgDirectory(client);
+    const plan = returnToHistoryNode({
+      instanceId: instance.id,
+      graph: instance.graph_snapshot,
+      context: {
+        documentId: doc.id,
+        title: doc.title,
+        urgency: doc.urgency ?? "normal",
+        creatorId: doc.creator_id,
+        formData: doc.form_data && typeof doc.form_data === "object" ? doc.form_data : {},
+        directory,
+      },
+      nodeRuns,
+      actorProfileId,
+      taskId,
+      targetNodeId: normalizedTarget,
+      comment: normalizedComment,
+    });
+
+    const rpcRes = await client.rpc("bpm_return_task_to_node", {
+      actor_profile_id: actorProfileId,
+      target_task_id: taskId,
+      target_node_id: normalizedTarget,
+      comment: normalizedComment,
+      transition_payload: plan,
+    });
+
+    if (rpcRes.error) {
+      return { ok: false, error: errorMessage(rpcRes.error) };
+    }
+
+    const savedId = documentIdFromRpc(rpcRes.data, doc.id);
+    return savedId ? { ok: true, documentId: savedId } : { ok: false, error: "退回指定历史节点失败" };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
 }

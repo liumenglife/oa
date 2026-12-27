@@ -3,6 +3,7 @@ import {
   buildDefaultGeneralDocumentGraph,
   completeApprovalTask,
   previewWorkflowRoute,
+  returnToHistoryNode,
   startWorkflow,
 } from "@/lib/bpm/engine";
 import type {
@@ -436,5 +437,60 @@ describe("BPM 有向图核心引擎", () => {
     const smallPreview = previewWorkflowRoute(graph, makeContext({ amount: 2000 }));
     expect(smallPreview.map((s) => s.nodeId)).toEqual(["start", "cond", "final", "end"]);
     expect(smallPreview.find((s) => s.nodeId === "final")?.assigneeNames).toEqual(["行政管理员"]);
+  });
+
+  it("支持终审节点退回此前已完成的历史审批节点并重新激活审批", () => {
+    const graph = buildDefaultGeneralDocumentGraph();
+    const ctx = makeContext();
+    const gen = makeIdGen();
+    const state = { nodeRuns: [] as WorkflowNodeRunState[], tasks: [] as ApprovalTaskState[] };
+
+    const startPlan = startWorkflow({ graph, context: ctx, generateId: gen });
+    applyPlan(state, startPlan);
+
+    const deptPlan = completeApprovalTask({
+      instanceId: startPlan.instanceId,
+      graph,
+      context: ctx,
+      nodeRuns: state.nodeRuns,
+      tasks: state.tasks,
+      actorProfileId: "p-mgr",
+      taskId: startPlan.insertTasks[0].id,
+      generateId: gen,
+    });
+    applyPlan(state, deptPlan);
+
+    const returnPlan = returnToHistoryNode({
+      instanceId: startPlan.instanceId,
+      graph,
+      context: ctx,
+      nodeRuns: state.nodeRuns,
+      actorProfileId: "p-admin",
+      taskId: deptPlan.insertTasks[0].id,
+      targetNodeId: "department_review",
+      comment: "请部门主管重新核对预算口径",
+      generateId: gen,
+    });
+
+    expect(returnPlan.documentStatus).toBe("in_department_review");
+    expect(returnPlan.currentStep).toBe("部门主管审批");
+    expect(returnPlan.insertTasks).toHaveLength(1);
+    expect(returnPlan.insertTasks[0].assigneeId).toBe("p-mgr");
+    expect(returnPlan.notifications.some((n) => n.recipientId === "p-mgr" && n.title === "退回重审待办")).toBe(true);
+
+    // 禁止退回尚未完成或不存在的节点
+    expect(() =>
+      returnToHistoryNode({
+        instanceId: startPlan.instanceId,
+        graph,
+        context: ctx,
+        nodeRuns: state.nodeRuns,
+        actorProfileId: "p-admin",
+        taskId: deptPlan.insertTasks[0].id,
+        targetNodeId: "final_review",
+        comment: "非法退回",
+        generateId: gen,
+      }),
+    ).toThrow("只能退回至此前已完成的历史审批节点或起草节点");
   });
 });

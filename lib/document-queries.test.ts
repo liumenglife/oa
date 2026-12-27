@@ -142,7 +142,7 @@ describe("document queries", () => {
     expect(tasks.select).toHaveBeenCalledWith(
       "id,document_id,step_key,task_status,decision,acted_at,documents!approval_tasks_document_id_fkey(id,title,urgency,status,current_step,profiles(name))",
     );
-    expect(tasks.in).toHaveBeenCalledWith("task_status", ["approved", "rejected"]);
+    expect(tasks.in).toHaveBeenCalledWith("task_status", ["approved", "rejected", "returned", "transferred"]);
   });
 
   it("denies submit and withdraw flags when a non-creator views a draft or rejected document", async () => {

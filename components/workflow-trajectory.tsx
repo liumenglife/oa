@@ -81,6 +81,9 @@ export function WorkflowTrajectory({ nodes }: WorkflowTrajectoryProps) {
                         <span className="trajectory-seq">第 {task.sequenceNo} 顺位</span>
                       ) : null}
                       <strong>{task.assigneeName}</strong>
+                      {task.delegatedFromName ? (
+                        <span className="badge badge-neutral">由 {task.delegatedFromName} 转办</span>
+                      ) : null}
                       <span className={taskStatusBadgeClass(task.decision ?? task.status)}>
                         {approvalDecisionLabel(task.decision ?? task.status)}
                       </span>

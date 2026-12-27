@@ -48,7 +48,7 @@ export async function getCurrentUserWorkbenchSummary(
 
   const [todo, done, mine, drafts] = await Promise.all([
     countRows(query(client.from("approval_tasks")).select("id", { count: "exact", head: true }).eq("assignee_id", profileId).eq("task_status", "pending")),
-    countRows(query(client.from("approval_tasks")).select("id", { count: "exact", head: true }).eq("assignee_id", profileId).in("task_status", ["approved", "rejected"])),
+    countRows(query(client.from("approval_tasks")).select("id", { count: "exact", head: true }).eq("assignee_id", profileId).in("task_status", ["approved", "rejected", "returned", "transferred"])),
     countRows(query(client.from("documents")).select("id", { count: "exact", head: true }).eq("creator_id", profileId)),
     countRows(query(client.from("documents")).select("id", { count: "exact", head: true }).eq("creator_id", profileId).in("status", ["draft", "withdrawn"])),
   ]);

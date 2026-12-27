@@ -841,6 +841,156 @@ export function completeApprovalTask(input: CompleteApprovalTaskInput): BpmTrans
   };
 }
 
+export type ReturnToHistoryNodeInput = {
+  instanceId: string;
+  graph: BpmWorkflowGraph;
+  context: BpmEvaluationContext;
+  nodeRuns: WorkflowNodeRunState[];
+  actorProfileId: string;
+  taskId: string;
+  targetNodeId: string;
+  comment: string;
+  generateId?: IdGenerator;
+};
+
+/**
+ * 退回至此前已完成的历史审批节点，重新激活该节点并按其原审批模式（串行/并行/会签）生成新工作项。
+ */
+export function returnToHistoryNode(input: ReturnToHistoryNodeInput): BpmTransitionPlan {
+  const {
+    instanceId,
+    graph,
+    context,
+    nodeRuns,
+    actorProfileId,
+    taskId,
+    targetNodeId,
+    comment,
+    generateId = defaultGenerateId,
+  } = input;
+
+  const normalizedComment = comment.trim();
+  if (!normalizedComment) {
+    throw new Error("退回意见不能为空");
+  }
+
+  const targetGraphNode = graph.nodes.find((n) => n.id === targetNodeId);
+  if (!targetGraphNode || targetGraphNode.type !== "approval") {
+    throw new Error("只能退回至此前已完成的历史审批节点或起草节点");
+  }
+
+  const completedHistoryRuns = nodeRuns.filter(
+    (nr) => nr.nodeId === targetNodeId && nr.nodeType === "approval" && nr.status === "completed",
+  );
+  if (completedHistoryRuns.length === 0) {
+    throw new Error("只能退回至此前已完成的历史审批节点或起草节点");
+  }
+
+  const approvalMode: BpmApprovalMode = targetGraphNode.approvalMode ?? "serial";
+  const resolved = resolveAssignees({
+    rule: targetGraphNode.assigneeRule,
+    creatorId: context.creatorId,
+    directory: context.directory,
+    allowSelf: Boolean(targetGraphNode.allowSelfApprove),
+    emptyStrategy: targetGraphNode.emptyAssigneeStrategy ?? "fallback_admin",
+    nodeName: targetGraphNode.name,
+  });
+
+  if (resolved.assigneeIds.length === 0) {
+    throw new Error(`退回目标节点「${targetGraphNode.name}」未找到可用处理人`);
+  }
+
+  const newNodeRunId = generateId();
+  const insertNodeRuns: BpmInsertNodeRun[] = [
+    {
+      id: newNodeRunId,
+      nodeId: targetGraphNode.id,
+      nodeType: "approval",
+      nodeName: targetGraphNode.name,
+      approvalMode,
+      status: "active",
+      metadata: {
+        returnedFromTaskId: taskId,
+        assigneeIds: resolved.assigneeIds,
+        returnReason: normalizedComment,
+      },
+    },
+  ];
+
+  const insertTasks: BpmInsertTask[] = [];
+  const notifications: BpmNotificationCommand[] = [];
+
+  resolved.assigneeIds.forEach((assigneeId, idx) => {
+    const newTaskId = generateId();
+    const taskStatus: "pending" | "waiting" =
+      approvalMode === "serial" && idx > 0 ? "waiting" : "pending";
+
+    insertTasks.push({
+      id: newTaskId,
+      nodeRunId: newNodeRunId,
+      assigneeId,
+      stepKey: targetGraphNode.id,
+      stepName: targetGraphNode.name,
+      sequenceNo: idx + 1,
+      taskStatus,
+    });
+
+    if (taskStatus === "pending") {
+      notifications.push({
+        recipientId: assigneeId,
+        approvalTaskId: newTaskId,
+        title: "退回重审待办",
+        body: `${context.title} 已退回至「${targetGraphNode.name}」，需重新审批。`,
+      });
+    }
+  });
+
+  if (context.creatorId !== actorProfileId) {
+    notifications.push({
+      recipientId: context.creatorId,
+      approvalTaskId: null,
+      title: "流程退回重审",
+      body: `${context.title} 已退回至「${targetGraphNode.name}」重新审批。`,
+    });
+  }
+
+  let documentStatus: DocumentStatus = "in_review";
+  if (targetGraphNode.id === "department_review") {
+    documentStatus = "in_department_review";
+  } else if (targetGraphNode.id === "final_review") {
+    documentStatus = "in_final_review";
+  }
+
+  const firstPendingTaskId = insertTasks.find((t) => t.taskStatus === "pending")?.id ?? null;
+
+  return {
+    instanceId,
+    instanceStatus: "running",
+    documentStatus,
+    currentStep: targetGraphNode.name,
+    currentTaskId: firstPendingTaskId,
+    insertNodeRuns,
+    updateNodeRuns: [],
+    insertTasks,
+    updateTasks: [],
+    insertCcRecipients: [],
+    notifications,
+    auditLogs: [
+      {
+        action: "approval.returned_to_node",
+        details: {
+          instanceId,
+          taskId,
+          targetNodeId: targetGraphNode.id,
+          targetNodeName: targetGraphNode.name,
+          newNodeRunId,
+          comment: normalizedComment,
+        },
+      },
+    ],
+  };
+}
+
 /**
  * 发起前无副作用预览整条 BPM 路由，返回按当前表单与组织树解析出的预计流转路径。
  */

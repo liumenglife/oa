@@ -40,7 +40,7 @@ describe("getCurrentUserWorkbenchSummary", () => {
   it("counts current user's real todo, done, mine, and draft records from Supabase", async () => {
     const client = countClient({
       "approval_tasks|assignee_id:user-1|task_status:pending": 3,
-      "approval_tasks|assignee_id:user-1|task_status:approved|rejected": 5,
+      "approval_tasks|assignee_id:user-1|task_status:approved|rejected|returned|transferred": 5,
       "documents|creator_id:user-1": 8,
       "documents|creator_id:user-1|status:draft|withdrawn": 2,
     });

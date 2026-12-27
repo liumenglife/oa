@@ -395,4 +395,18 @@ describe("supabase migrations", () => {
     expect(sql).toContain("'finance_audit'");
     expect(sql).toContain("countersign");
   });
+
+  it("ships task transfer and arbitrary history node return RPCs in 0018 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260520_0018_transfer_and_return_rpcs.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("bpm_transfer_task");
+    expect(sql).toContain("bpm_return_task_to_node");
+    expect(sql).toContain("delegated_from_id");
+    expect(sql).toContain("task_status = 'transferred'");
+    expect(sql).toContain("task_status = 'returned'");
+    expect(sql).toContain("只能退回至此前已完成的历史审批节点或起草节点");
+  });
 });
