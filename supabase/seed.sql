@@ -192,4 +192,7 @@ insert into public.document_templates (
   true,
   '20000000-0000-0000-0000-000000000003'
 )
-on conflict (id) do nothing;
+on conflict (key) do update
+set created_by = coalesce(public.document_templates.created_by, excluded.created_by),
+    is_active = true,
+    updated_at = now();
