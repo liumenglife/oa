@@ -40,15 +40,26 @@ async function callApprovalRpc(client: ApprovalPersistenceClient, fn: string, ar
   return documentId ? { ok: true, documentId } : { ok: false, error: "数据库操作失败" };
 }
 
-export async function approveDocumentTask(client: ApprovalPersistenceClient, actorProfileId: string, taskId: string): Promise<ApprovalMutationResult> {
+export async function approveDocumentTask(
+  client: ApprovalPersistenceClient,
+  actorProfileId: string,
+  taskId: string,
+  comment?: string,
+): Promise<ApprovalMutationResult> {
   if (!taskId) {
     return { ok: false, error: "审批任务不能为空" };
   }
 
-  return callApprovalRpc(client, "approve_document_task", {
+  const normalizedComment = comment?.trim() ?? "";
+  const args: Record<string, unknown> = {
     actor_profile_id: actorProfileId,
     task_id: taskId,
-  });
+  };
+  if (normalizedComment) {
+    args.comment = normalizedComment;
+  }
+
+  return callApprovalRpc(client, "approve_document_task", args);
 }
 
 export async function rejectDocumentTask(

@@ -93,7 +93,10 @@ export async function withdrawSubmittedDocumentAction(formData: FormData): Promi
 
 export async function approveDocumentTaskAction(formData: FormData): Promise<DocumentMutationResult> {
   const profileId = await requireProfileId();
-  const result = await approveDocumentTask(await createSupabaseServerClient(), profileId, formValue(formData, "taskId"));
+  const comment = formValue(formData, "comment");
+  const result = comment
+    ? await approveDocumentTask(await createSupabaseServerClient(), profileId, formValue(formData, "taskId"), comment)
+    : await approveDocumentTask(await createSupabaseServerClient(), profileId, formValue(formData, "taskId"));
 
   if (result.ok) {
     revalidateApprovalViews(result.documentId);

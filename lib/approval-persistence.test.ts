@@ -20,6 +20,18 @@ describe("approval persistence service", () => {
     });
   });
 
+  it("passes an optional approval comment when approving a task", async () => {
+    const client = rpcClient({ data: { saved_document_id: "doc-1" } });
+
+    await expect(approveDocumentTask(client, "profile-1", "task-1", "  同意采购  ")).resolves.toEqual({ ok: true, documentId: "doc-1" });
+
+    expect(client.rpc).toHaveBeenCalledWith("approve_document_task", {
+      actor_profile_id: "profile-1",
+      task_id: "task-1",
+      comment: "同意采购",
+    });
+  });
+
   it("rejects the current pending task back to draft with a required comment", async () => {
     const client = rpcClient({ data: [{ saved_document_id: "doc-1" }] });
 
