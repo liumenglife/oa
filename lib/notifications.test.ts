@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { listCurrentUserNotifications } from "@/lib/notifications";
+import { extractNotificationDocumentTitle, listCurrentUserNotifications } from "@/lib/notifications";
 
 function client(result: { data?: unknown; error?: unknown } = { data: [], error: null }) {
   const order = vi.fn().mockResolvedValue({ data: result.data ?? [], error: result.error ?? null });
@@ -59,5 +59,49 @@ describe("notifications service", () => {
     const testClient = client({ error: { message: "permission denied" } });
 
     await expect(listCurrentUserNotifications(testClient, "profile-1")).rejects.toThrow("permission denied");
+  });
+
+  it("extracts document titles cleanly across all approval notification templates", () => {
+    expect(
+      extractNotificationDocumentTitle({
+        title: "部门主管审批待办",
+        body: "关于采购的请示 需要处理。",
+      }),
+    ).toBe("关于采购的请示");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "行政终审待办",
+        body: "关于采购的请示 需要终审。",
+      }),
+    ).toBe("关于采购的请示");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "部门审批已通过",
+        body: "关于采购的请示 已通过部门审批，已流转至行政终审。",
+      }),
+    ).toBe("关于采购的请示");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "公文已通过",
+        body: "关于申请采购Claude Pro账号的报告。 已终审通过。",
+      }),
+    ).toBe("关于申请采购Claude Pro账号的报告。");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "公文已撤回",
+        body: "关于采购的请示 已由发起人撤回。",
+      }),
+    ).toBe("关于采购的请示");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "公文已驳回",
+        body: "关于采购的请示 已被驳回，请修改后重新提交。",
+      }),
+    ).toBe("关于采购的请示");
   });
 });

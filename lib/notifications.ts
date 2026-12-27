@@ -87,6 +87,8 @@ export function extractNotificationDocumentTitle(notification: Pick<Notification
   const body = notification.body.trim();
   const suffixPatterns = [
     /\s*需要处理[。.]?$/,
+    /\s*需要终审[。.]?$/,
+    /\s*已终审通过[。.]?$/,
     /\s*已由发起人撤回[。.]?$/,
     /\s*已通过.*$/,
     /\s*已被驳回.*$/,
