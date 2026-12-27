@@ -52,11 +52,14 @@ pnpm db:reset
 
 当前 `supabase/config.toml` 允许本地注册以便开发期验证。后续 Auth/RBAC 任务必须复核注册策略，明确生产环境是否关闭公开注册或改为管理员邀请。
 
-## Docker Compose
+## Docker Compose（推荐：带实时热部署）
 
 `docker-compose.yml` 只用于运行 Next.js 应用容器，不承载 Supabase 数据库、Auth、Storage、REST API 或 Realtime。完整 Supabase local stack 必须通过 `pnpm supabase:start` 启动。
 
-应用镜像在 build 阶段安装依赖，容器启动时只运行 `pnpm dev --hostname 0.0.0.0 --port 3000`。Compose 使用 named volumes 隔离容器内 `node_modules` 与 `.next`，避免把宿主机依赖目录或构建产物写入源码 bind mount。
+- **访问端口**：默认映射到宿主机 `http://localhost:3008`（避免占用 `3000`，可通过 `.env` 或环境变量 `APP_PORT` 自定义）。
+- **代码热部署（HMR / Fast Refresh）**：通过源码目录 bind mount + `WATCHPACK_POLLING=true`（300ms 轮询）实现，在本地修改 `app/`、`components/`、`lib/` 下的代码保存后，容器内会自动热编译并实时同步到浏览器预览。
+- **依赖/配置变更自动同步**：需要监听 `package.json`、`pnpm-lock.yaml` 或 `next.config.ts` 变更自动重建/重启时，可直接运行 `docker compose up --watch app`。
+- 应用镜像在 build 阶段安装依赖，容器启动时只运行 `pnpm dev --hostname 0.0.0.0 --port 3000`。Compose 使用 named volumes 隔离容器内 `node_modules` 与 `.next`，避免把宿主机依赖目录或构建产物写入源码 bind mount。
 
 ## 环境变量
 
