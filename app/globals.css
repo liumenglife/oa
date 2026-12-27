@@ -1183,3 +1183,60 @@ textarea {
     padding: 1.25rem 1rem 2rem;
   }
 }
+
+/* 页面加载骨架态 */
+.app-loading-shell {
+  min-height: 100vh;
+  padding: 2rem;
+  background: var(--background);
+}
+
+.app-loading-card {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+}
+
+.skeleton-line,
+.skeleton-block,
+.skeleton-panel {
+  border-radius: var(--radius-md);
+  background: linear-gradient(90deg, #ecece8 25%, #f5f5f2 50%, #ecece8 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.2s ease-in-out infinite;
+}
+
+.skeleton-title {
+  height: 1.75rem;
+  width: 32%;
+}
+
+.skeleton-subtitle {
+  height: 1rem;
+  width: 48%;
+}
+
+.skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.875rem;
+  margin-top: 0.5rem;
+}
+
+.skeleton-block {
+  height: 5.5rem;
+}
+
+.skeleton-panel {
+  height: 14rem;
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
