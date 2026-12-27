@@ -1,126 +1,144 @@
-# OA MVP 第 2 批：流程能力增强设计方案与 PR 拆分计划
+# OA MVP 第 2 批：可配置流程引擎、后台管理增强与流程能力增强实施计划
 
-本方案依据 [OA MVP 设计规格](../specs/2026-05-03-oa-mvp-design.md) 第 3.2 节与第 14 节编写，遵循**增量演进、不重做第 1 批核心表结构**原则，覆盖全部 5 项流程增强能力：
+本方案依据 [OA MVP 设计规格](../specs/2026-05-03-oa-mvp-design.md) 及最新业务评审结论编写，将原第 2 批「流程能力增强」与原第 3 批核心能力「可视化多业务流程与表单配置」、以及「后台组织/用户/角色管理增强」整合为统一架构演进方案。
 
-- 转办 / 委派
-- 抄送与「抄送我的」
-- 退回任意历史节点
-- 催办与防刷冷却
-- 全生命周期流程轨迹增强
+> **核心升级目标**：彻底告别写死两级审批的单模板原型，升级为**模板驱动、可可视化配置任意多级审批流与自定义业务表单的企业级 OA 引擎**，并补齐转办/委派、退回任意历史节点、抄送、12 小时冷却催办与全生命周期流程轨迹。
 
 ---
 
-## 一、增量数据模型与权限设计
+## 一、核心业务决策与约束（已对齐）
 
-### 1. `approval_tasks` 增量字段与状态扩展
-不改动原有表结构与历史数据，仅做兼容扩展：
-- `task_status` 允许值扩展：`pending`、`approved`、`rejected`、`withdrawn`、`skipped` + 新增 **`transferred`（已转办）**、**`returned`（已退回）**
-- `decision` 允许值扩展：`approved`、`rejected`、`withdrawn` + 新增 **`transferred`**、**`returned`**
-- 新增追溯列：
-  - `delegated_from_id uuid references public.profiles(id) on delete set null`：记录由哪位审批人转办而来
-  - `target_step_key text`：记录退回操作的目标节点标识（如 `draft`、`department_review`）
-
-### 2. 新增 `document_cc_recipients`（抄送表）
-| 字段 | 类型 | 约束 / 说明 |
-| --- | --- | --- |
-| `id` | `uuid` | 主键 |
-| `document_id` | `uuid` | 外键 `documents(id) on delete cascade` |
-| `recipient_id` | `uuid` | 外键 `profiles(id) on delete cascade` |
-| `added_by` | `uuid` | 外键 `profiles(id)`，记录谁添加了抄送 |
-| `note` | `text` | 抄送附言，默认 `''` |
-| `read_at` | `timestamptz` | 抄送人确认已阅时间 |
-| `created_at` | `timestamptz` | 创建时间 |
-
-- 唯一约束：`unique (document_id, recipient_id)`（重复抄送自动幂等去重）。
-- **权限联动**：更新 `public.current_user_can_access_document(document_id)`，将 `document_cc_recipients.recipient_id = current_profile_id()` 纳入只读访问权限。被抄送人天然具备查看公文详情、完整轨迹及附件在线预览/下载权限，且受发起人校验与任务校验双重约束，**严格只读，不可编辑、撤回或审批**。
-
-### 3. 新增 `document_reminders`（催办记录表）
-| 字段 | 类型 | 约束 / 说明 |
-| --- | --- | --- |
-| `id` | `uuid` | 主键 |
-| `document_id` | `uuid` | 外键 `documents(id) on delete cascade` |
-| `approval_task_id` | `uuid` | 外键 `approval_tasks(id) on delete cascade` |
-| `sender_id` | `uuid` | 催办人（发起人） |
-| `recipient_id` | `uuid` | 被催办的当前待办处理人 |
-| `message` | `text` | 催办附言 |
-| `created_at` | `timestamptz` | 催办时间（用于服务端 30 分钟防抖冷却校验） |
-
-### 4. 安全人员选择 RPC：`list_selectable_profiles()`
-当前普通用户在 RLS 下无法读取全公司通讯录，新增 `security definer` 函数 `public.list_selectable_profiles()`：
-- 仅面向已登录用户返回 `status = 'active'` 的最小字段：`id`、`name`、`department_name`、`role_name`。
-- 用于转办对象下拉与抄送人员多选，不暴露敏感账号字段。
+1. **催办冷却时长**：同一待办任务 **12 小时内** 仅允许催办 1 次，由数据库 RPC 服务端强制校验，冷却期内返回剩余等待时间提示。
+2. **退回交互统一**：不再区分「驳回到起草」与「退回起草节点」两个重复概念；审批面板统一提供「退回节点」操作——首节点默认退回「起草节点」，后续节点可下拉选择退回至「起草节点」或此前任意已流转的历史审批节点。
+3. **可视化多业务流程配置**：管理员可在后台可视化创建、编辑、启停多种业务流程模板（如「通用 OA 公文」「采购申请审批」「请假/外出审批」等），自定义表单字段与任意多级审批节点链路，无需改代码。
+4. **后台管理补全**：补齐组织树编辑与删除、用户新建/编辑/启停/重置密码、自定义业务角色创建（如「财务审核」「总经理」）与流程模板管理。
+5. **增量兼容**：在不推倒重做第 1 批核心表与已有数据的前提下平滑升级，旧公文记录与现有测试保持完全兼容。
 
 ---
 
-## 二、五大能力业务规则与交互设计
+## 二、数据模型与引擎架构升级
 
-### 1. 转办 / 委派（`transfer_document_task`）
-- **操作角色**：当前处于 `pending` 状态的待办任务处理人。
-- **业务规则**：
-  - 转办对象必须为启用状态用户，**不可转办给自己，也不可转办给公文发起人本人**（保持利益回避）。
-  - 必须填写转办原因（非空校验）。
-- **状态流转**：
-  - 原任务更新为 `task_status = 'transferred', decision = 'transferred', comment = reason, acted_at = now()`。
-  - 同 `step_key` 下新建一条 `pending` 任务指派给目标处理人，并写入 `delegated_from_id = actor_profile_id`，同步更新 `documents.current_task_id`。
-- **通知与审计**：向新处理人发送「审批转办待办」，向发起人发送「审批任务已转办」，审计日志记 `approval.transferred`。
+### 1. 业务模板与实例快照隔离
+- **`document_templates`（复用并规范化 JSON 结构）**：
+  - `fields jsonb`：自定义业务表单字段定义数组，每项包含：
+    ```json
+    {
+      "key": "estimated_amount",
+      "label": "预估金额（元）",
+      "type": "number",
+      "required": true,
+      "placeholder": "请输入预算金额",
+      "options": []
+    }
+    ```
+    支持类型：`text`（单行文本）、`textarea`（多行文本）、`number`（数字）、`date`（日期）、`select`（下拉单选）。
+  - `approval_steps jsonb`：可视化审批链路节点数组，每项包含：
+    ```json
+    {
+      "key": "finance_audit",
+      "name": "财务审核",
+      "assigneeType": "role",
+      "roleKey": "finance",
+      "userId": null,
+      "allowTransfer": true,
+      "allowReturn": true
+    }
+    ```
+    支持 4 种企业真实审批人解析策略：
+    - `department_manager`：发起人所属部门主管
+    - `parent_department_manager`：发起人上级部门主管
+    - `role`：指定角色（如「财务审核」「行政/管理员」「总经理」）
+    - `user`：指定具体启用用户
+- **`documents` 增量列与状态扩展**：
+  - `form_data jsonb not null default '{}'::jsonb`：保存当前单据填写的自定义业务表单字段值。
+  - `workflow_snapshot jsonb`：提交审批瞬间**固化当前模板的 `approval_steps` 快照**，确保管理员后续修改流程配置时，正在流转中与已归档的旧单据不受影响。
+  - `status` 约束兼容扩展：保留 `draft`、`in_department_review`、`in_final_review`、`approved`、`withdrawn`、`rejected`，新增通用多级流转状态 **`in_review`（审批中）**（两级默认模板兼容既有状态，自定义多级流程统一按 `step_index` 与 `workflow_snapshot` 推进）。
 
-### 2. 退回任意历史节点（`return_document_task`）
-- **操作角色**：当前待办任务处理人。
-- **可选目标节点**（按当前节点动态提供）：
-  - 部门审批节点（`department_review`）：可退回至 **起草人（`draft`）**。
-  - 行政终审节点（`final_review`）：可退回至 **起草人（`draft`）** 或 **部门主管审批（`department_review`）**（自动回指此前执行该部门审批的历史处理人；若无则回退至发起人所在部门主管）。
-- **业务规则**：
-  - 退回原因必填。
-  - 退回至 `draft`：公文状态置为 `draft`、`current_step = '起草中'`、`current_task_id = null`，发起人可修改正文/附件并重提。
-  - 退回至 `department_review`：公文状态回退为 `in_department_review`、`current_step = '部门主管审批'`，为目标部门主管生成新 `pending` 待办任务并更新 `current_task_id`。
-- **通知与审计**：退回起草通知发起人；退回部门审批时同步通知部门主管（`公文退回重审`）与发起人（`公文已退回上一节点`），审计日志记 `approval.returned`。
-- **界面交互**：审批面板统一保留「通过」「退回（可选目标节点，默认退回到起草）」「转办给他人」清晰操作区，避免按钮堆砌。
+### 2. `approval_tasks` 增量字段与状态扩展
+- `task_status` 扩展：新增 **`transferred`（已转办）**、**`returned`（已退回）**。
+- `decision` 扩展：新增 **`transferred`**、**`returned`**。
+- 新增列：
+  - `step_index integer not null default 0`：当前节点在 `workflow_snapshot` 中的顺序索引（0 起）。
+  - `step_name text`：节点展示中文名称（如「部门主管审批」「财务审核」「总经理终审」）。
+  - `delegated_from_id uuid references public.profiles(id) on delete set null`：转办来源处理人。
+  - `target_step_key text`：退回操作的目标节点标识（`draft` 或前置历史节点 `step_key`）。
 
-### 3. 抄送与「抄送我的」（`add_document_cc_recipients` + `mark_cc_read`）
-- **操作角色**：公文发起人（草稿/流转中/已完成均可）、当前审批人、或管理员。
-- **交互入口**：
-  - 公文详情页新增「抄送」区域：展示已抄送人员列表与「已阅 / 未阅」状态；有权限者可选择并追加抄送人员及附言。
-  - 左侧导航「核心办公」新增 **「抄送我的」**（`/documents/cc`），工作台统计卡增加「抄送我的」入口卡片。
-  - 抄送人在列表或详情页可一键「标记已阅」（打开详情页也提供便捷已阅按钮）。
-- **通知与审计**：向新增抄送人发送「公文抄送通知」，审计日志记 `document.cc_added`。
+### 3. 新增支撑表与通讯录 RPC
+- **`document_cc_recipients`（抄送表）**：
+  - 列：`id`、`document_id`、`recipient_id`、`added_by`、`note`、`read_at`、`created_at`；唯一约束 `(document_id, recipient_id)`。
+  - 权限联动：更新 `current_user_can_access_document(document_id)`，将抄送接收人纳入只读访问权限（可查看详情、轨迹、在线预览与下载附件，严禁编辑/撤回/审批）。
+- **`document_reminders`（催办记录表）**：
+  - 列：`id`、`document_id`、`approval_task_id`、`sender_id`、`recipient_id`、`message`、`created_at`。
+  - 冷却约束：RPC 校验同 `approval_task_id` 最近一次催办时间距今必须 ≥ **12 小时**。
+- **`list_selectable_profiles()`（受控通讯录 RPC）**：
+  - `security definer`，面向已登录用户仅返回启用状态（`status = 'active'`）人员的最小展示字段（`id`、`name`、`department_name`、`role_names`），供转办对象、抄送对象与流程节点指定审批人选择。
 
-### 4. 催办（`remind_document_task`）
-- **操作角色**：公文发起人（仅在公文处于 `in_department_review` 或 `in_final_review` 且存在待办任务时可见）。
-- **防刷机制**：服务端校验针对同一 `approval_task_id` **30 分钟内仅允许催办 1 次**，冷却期内返回剩余等待时间提示，杜绝高频刷屏。
-- **交互入口**：公文详情页右上角与「我发起的」列表展示「催办」按钮（支持默认附言或自定义简短附言），同时展示「已催办 N 次 / 最近催办时间」。
-- **通知与审计**：向当前待办审批人发送「审批催办」站内通知，写入 `document_reminders` 与 `audit_logs`（`document.reminded`）。
-
-### 5. 流程轨迹增强
-- 将公文详情页原「审批记录」升级为结构化 **「流程轨迹」时间线**：
-  - 统一聚合草稿提交、审批通过、驳回/退回（含目标节点与原因）、转办（含原处理人 → 新处理人及原因）、撤回、抄送、催办等全生命周期关键事件。
-  - 当前待办节点高亮展示「等待处理人」与已等待时长（如「已等待 2 小时」），时间列采用 `tabular-nums` 等宽对齐。
-  - 保持浅色瑞士极简平面风格，纯简体中文，禁止 Emoji。
+### 4. 内置开箱即用多套业务流程模板
+除保留并升级原有「通用 OA 公文」模板外，迁移脚本内置两套典型企业专用业务模板（管理员均可随时修改、停用或继续新建）：
+1. **通用 OA 公文**：保留原有标题/正文/紧急程度与两级审批，完全兼容历史单据。
+2. **采购申请审批**：内置自定义字段（采购品名、预估金额、供应商名称、期望交付日期、预算来源），默认审批链为「部门主管审批 → 行政/管理员终审」（管理员可直接在后台追加「财务审核」「总经理终审」等节点）。
+3. **请假/外出审批**：内置自定义字段（类型[年假/事假/病假/调休/出差]、开始日期、结束日期、请假天数），默认审批链为「部门主管审批 → 行政/管理员备案审批」。
 
 ---
 
-## 三、PR 拆分与交付计划
+## 三、功能模块详细设计
 
-为确保每个变更小步可控、测试完整且可独立验收，第 2 批拆分为 **4 个 PR** 顺序交付：
+### 1. 可视化流程与表单模板配置（后台 `/admin/workflows`）
+- **侧边栏入口**：「系统管理」下新增 **「流程模板」**（`/admin/workflows`）。
+- **模板列表页**：展示所有业务流程模板名称、唯一标识、状态（启用/停用）、自定义字段数、审批节点链路预览，支持「新建流程模板」「编辑配置」「启用/停用」。
+- **可视化设计器**（`/admin/workflows/new` 与 `/admin/workflows/[id]`）：
+  - **基础信息区**：模板名称、业务标识、说明、启用状态。
+  - **可视化审批链路区**：直观节点卡片链（`发起人提交` → `节点 1` → `节点 2` → ... → `审批归档`），支持「+ 添加审批节点」、上移/下移排序、删除节点、配置每个节点名称与审批人规则（部门主管 / 上级部门主管 / 指定角色 / 指定用户）、配置是否允许转办与退回。
+  - **可视化业务表单区**：支持「+ 添加业务字段」、上下调整顺序、删除字段、配置字段标签、字段类型（单行文本/多行文本/数字/日期/下拉单选）、必填开关与下拉选项。
+  - **校验规则**：保存前校验至少存在 1 个有效审批节点、审批人规则完整、字段键不重复。
+
+### 2. 多业务流程发起与动态表单渲染（`/documents/new` & `/documents/[id]`）
+- **发起页 `/documents/new`**：
+  - 顶部提供业务类型选择器（展示全部启用中的流程模板卡片/下拉），切换模板时动态加载对应自定义表单字段，并可视化展示该流程的审批节点预览链路。
+  - 必填校验覆盖基础字段与模板标记为必填的自定义字段，草稿与提交均持久化 `template_id` 与 `form_data`。
+- **详情页 `/documents/[id]`**：
+  - 展示所属业务模板标签与结构化自定义字段明细（草稿/退回态可编辑修改，审批中/已完成只读）。
+  - 升级为 **「审批链路进度条 + 全生命周期流程轨迹时间线」**：展示当前进度（已完成/当前待办/后续待流转）以及提交、各节点审批意见、转办、退回目标节点、撤回、抄送、催办与当前待办等待时长。
+
+### 3. 后台组织、用户、角色管理增强
+- **组织架构（`/admin/organization`）**：
+  - 树形缩进层级展示父子部门结构。
+  - 支持编辑部门名称、调整上级部门（服务端防环校验，禁止将自己或子部门设为上级）、配置部门主管、删除无子部门且无成员的空部门。
+- **用户管理（`/admin/users`）**：
+  - 创建真实登录账号优化（完善中文错误提示，如邮箱已注册、密码过短等）。
+  - 支持编辑用户姓名、调整部门与角色、**启用/停用账号**（停用用户在登录与会话校验阶段拦截，且从审批人/通讯录候选池排除）、**重置用户密码**。
+  - 增加按关键词（姓名/邮箱）、部门、角色筛选。
+- **角色权限（`/admin/roles`）**：
+  - 支持 **新建自定义业务角色**（如 `finance` 财务审核、`ceo` 总经理）及编辑角色说明与权限勾选，与可视化流程模板中的「按角色指定审批人」无缝打通。
+
+### 4. 四大流程动作增强
+- **转办 / 委派（`transfer_document_task`）**：当前待办人填写必填转办原因并选择目标在职用户（不可转给自己或发起人），关闭原待办并生成同节点新待办，通知新处理人与发起人。
+- **退回任意历史节点（`return_document_task`）**：
+  - 审批面板统一采用「退回」操作（替代原「驳回到起草」独立按钮），退回原因必填。
+  - 位于首审批节点（`step_index = 0`）时，退回目标固定为 **「起草节点（`draft`）」**。
+  - 位于后续审批节点（`step_index > 0`）时，可从下拉框选择退回至 **「起草节点」** 或 **此前任意已流转的历史审批节点**（自动指派给该节点最近一次实际处理人，若停用则按节点规则重新解析）。
+- **抄送与「抄送我的」（`add_document_cc_recipients`、`mark_cc_read`）**：
+  - 发起人、当前审批人、管理员可在详情页追加抄送人与附言，展示每位抄送人的「已阅 / 未阅」状态。
+  - 左侧导航「核心办公」新增 **「抄送我的」**（`/documents/cc`），工作台增加「抄送我的」统计卡片；被抄送人支持一键标为已阅且全程严格只读。
+- **催办（`remind_document_task`，12 小时冷却）**：
+  - 发起人在详情页与「我发起的」列表对审批中单据发起催办（可填简短附言），服务端校验同待办 **12 小时内仅允许催办 1 次**，冷却期返回精确剩余时长提示。
+
+---
+
+## 四、PR 拆分与渐进交付计划（5 个 PR）
 
 ```mermaid
 flowchart LR
-  PR1["PR 1: 数据底座 + 通讯录RPC + 流程轨迹增强"] --> PR2["PR 2: 转办/委派 + 退回任意历史节点"]
-  PR2 --> PR3["PR 3: 抄送管理 + 抄送我的页面"]
-  PR3 --> PR4["PR 4: 催办防抖 + 第2批全流程浏览器QA"]
+  PR1["PR 1: 引擎数据底座 + 多级审批引擎 + 流程轨迹增强"] --> PR2["PR 2: 可视化流程模板设计器 + 多业务发起中心"]
+  PR2 --> PR3["PR 3: 后台组织树/用户启停重密/自定义角色增强"]
+  PR3 --> PR4["PR 4: 转办委派 + 退回任意历史节点"]
+  PR4 --> PR5["PR 5: 抄送与抄送我的 + 12h冷却催办 + 全流程QA"]
 ```
 
 | 阶段 | 分支名 | 核心交付内容 | 验收标准 |
 | --- | --- | --- | --- |
-| **PR 1** | `feat/batch2-foundation-timeline` | 增量数据库迁移（`approval_tasks` 扩展、`document_cc_recipients`、`document_reminders`、`list_selectable_profiles`、RLS 联动）+ 公文详情全生命周期时间线组件 + 单测 | 本地迁移应用成功、既有 207 用例全绿 + 新增轨迹与迁移测试通过 |
-| **PR 2** | `feat/batch2-transfer-and-return` | `transfer_document_task` / `return_document_task` 原子 RPC + 通知标题提取兼容 + 审批面板支持转办与退回指定节点 + 已办/轨迹适配 | 浏览器实测「主管转办他人审批」与「终审退回部门主管重审」全链路通过 |
-| **PR 3** | `feat/batch2-cc-recipients` | `add_document_cc_recipients` / `mark_cc_read` RPC + 详情页抄送面板 + `/documents/cc` 抄送我的页面 + 导航与工作台统计 | 浏览器实测抄送添加、被抄送人只读查看与附件预览下载、已阅标记全部通过 |
-| **PR 4** | `feat/batch2-remind-and-qa` | `remind_document_task` RPC（含 30 分钟冷却防刷）+ 详情页与「我发起的」催办交互 + 第 2 批全流程回归验收 | 浏览器实测催办通知送达、30 分钟冷却拦截、轨迹展示与全量测试通过 |
-
----
-
-## 四、待确认的设计细节
-
-在开始实施 PR 1 之前，请确认以下两点默认决策是否符合预期：
-
-1. **催办冷却时长**：默认设为 **30 分钟**（同一待办节点 30 分钟内不可重复催办）。
-2. **退回交互整合**：审批面板中将原有的「驳回到起草」统一升级为「退回指定节点」（一审默认退回到起草，终审下拉选择「起草人」或「部门主管审批」），或拆分为两个独立按钮。
+| **PR 1** | `feat/batch2-workflow-engine-and-timeline` | 增量数据库迁移（`documents`/`approval_tasks` 扩展、`document_cc_recipients`、`document_reminders`、`list_selectable_profiles`、内置采购与请假模板、升级通用多级审批 RPC）；公文详情页升级为「节点进度条 + 全生命周期流程轨迹时间线」 | 迁移平滑应用到本地 DB；既有第 1 批 207 用例全绿；新增多级审批引擎与轨迹测试通过 |
+| **PR 2** | `feat/batch2-visual-workflow-builder` | 管理员 `/admin/workflows` 列表与可视化流程/表单设计器（增删改排节点与字段、4 种审批人解析、启停模板）；`/documents/new` 多业务模板选择、动态自定义表单与审批链路预览；详情页展示与编辑自定义字段 | 浏览器实测管理员可视化新建 3 级采购流程模板 → 员工发起采购单并填写自定义字段 → 按配置链路逐级推进终审 |
+| **PR 3** | `feat/batch2-admin-management-enhancement` | 组织架构树形展示/编辑/防环/删除空部门；用户管理编辑姓名/启用停用（含登录拦截）/重置密码/筛选；角色管理支持新建自定义业务角色（如财务审核、总经理） | 浏览器实测新建部门树与主管、新建业务角色、新建并停用/启用/重密用户全链路通过 |
+| **PR 4** | `feat/batch2-transfer-and-return-node` | `transfer_document_task` 与 `return_document_task` 原子 RPC；审批面板整合「通过 / 退回指定节点（含起草节点） / 转办给他人」；通知标题提取、已办记录与时间线适配 | 浏览器实测多级审批中转办他人、终审退回中间审批节点重审、首节点退回起草节点修改重提全部通过 |
+| **PR 5** | `feat/batch2-cc-remind-and-qa` | `add_document_cc_recipients`、`mark_cc_read`、`remind_document_task`（12 小时冷却）RPC；`/documents/cc` 抄送我的页面与工作台统计；详情页与「我发起的」催办与冷却提示；第 2 批全路径端到端回归 QA | 浏览器实测抄送只读与附件预览、已阅标记、催办通知与 12 小时冷却拦截；全量 lint/typecheck/test 通过 |
