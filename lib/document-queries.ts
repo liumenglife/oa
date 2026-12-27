@@ -204,7 +204,9 @@ export async function listTodoApprovalTasks(client: DocumentQueryClient, profile
       .order("created_at", { ascending: false }),
   );
 
-  return rows.map(taskItem);
+  return rows
+    .map(taskItem)
+    .filter((item) => item.status === "in_department_review" || item.status === "in_final_review");
 }
 
 export async function listDoneApprovalTasks(client: DocumentQueryClient, profileId: string) {

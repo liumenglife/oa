@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
 import { markNotificationReadAction } from "@/lib/document-actions";
-import { formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
+import { extractNotificationDocumentTitle, formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
 import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -53,27 +53,39 @@ export default async function NotificationsPage() {
         </header>
         {notificationError ? <p className="form-error" role="alert">通知加载失败：{notificationError}</p> : null}
         <ul className="item-list">
-          {notices.map((notice) => (
-            <li key={notice.id}>
-              <div className="item-meta-row">
-                <strong>{formatNotification(notice)}</strong>
-                <span className={notice.read ? "badge badge-neutral" : "badge badge-accent"}>
-                  {notice.read ? "已读" : "未读"}
-                </span>
-              </div>
-              <span>{notice.body}</span>
-              <small>{notice.createdAt}</small>
-              <div className="form-actions">
-                {notice.documentId ? <Link className="text-action" href={`/documents/${notice.documentId}`}>查看公文</Link> : null}
-                {!notice.read ? (
-                  <form action={markNotificationReadAction}>
-                    <input type="hidden" name="notificationId" value={notice.id} />
-                    <button type="submit" className="inline-action-btn subtle-btn">标为已读</button>
-                  </form>
-                ) : null}
-              </div>
-            </li>
-          ))}
+          {notices.map((notice) => {
+            const displayTitle = extractNotificationDocumentTitle(notice);
+            return (
+              <li key={notice.id}>
+                <div className="item-meta-row">
+                  <strong>
+                    {notice.documentId ? (
+                      <Link className="item-title-link" href={`/documents/${notice.documentId}`}>
+                        {displayTitle}
+                      </Link>
+                    ) : (
+                      displayTitle
+                    )}
+                  </strong>
+                  <span className="badge badge-neutral">{formatNotification(notice)}</span>
+                  <span className={notice.read ? "badge badge-neutral" : "badge badge-accent"}>
+                    {notice.read ? "已读" : "未读"}
+                  </span>
+                </div>
+                <span>{notice.body}</span>
+                <small>{notice.createdAt}</small>
+                <div className="form-actions">
+                  {notice.documentId ? <Link className="text-action" href={`/documents/${notice.documentId}`}>查看公文</Link> : null}
+                  {!notice.read ? (
+                    <form action={markNotificationReadAction}>
+                      <input type="hidden" name="notificationId" value={notice.id} />
+                      <button type="submit" className="inline-action-btn subtle-btn">标为已读</button>
+                    </form>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
         {notices.length === 0 ? <p className="empty-state">当前用户暂无站内通知。</p> : null}
       </section>
