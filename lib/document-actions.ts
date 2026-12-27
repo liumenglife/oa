@@ -25,6 +25,11 @@ import {
 } from "@/lib/cc-remind";
 import { getCurrentSession } from "@/lib/auth";
 import { markNotificationRead } from "@/lib/notifications";
+import {
+  compileFreeFlowToWorkflowGraph,
+  normalizePublishConfig,
+  type FreeFlowPlanConfig,
+} from "@/lib/bpm/free-flow";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument, type DocumentMutationResult } from "@/lib/document-persistence";
 import type { DocumentUrgency } from "@/lib/documents";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -73,7 +78,10 @@ export async function saveDocumentDraftAction(formData: FormData): Promise<Docum
   const profileId = await requireProfileId();
   const templateKey = formValue(formData, "templateKey");
   const rawFormDataJson = formValue(formData, "formDataJson");
+  const rawFreeFlowJson = formValue(formData, "freeFlowPlanJson");
   let parsedFormData: Record<string, unknown> | undefined;
+  let customWorkflowGraph: ReturnType<typeof compileFreeFlowToWorkflowGraph> | undefined;
+  let publishConfig: ReturnType<typeof normalizePublishConfig> | undefined;
 
   if (rawFormDataJson) {
     try {
@@ -86,6 +94,25 @@ export async function saveDocumentDraftAction(formData: FormData): Promise<Docum
     }
   }
 
+  if (rawFreeFlowJson) {
+    try {
+      const plan = JSON.parse(rawFreeFlowJson) as FreeFlowPlanConfig;
+      const normalizedPublish = normalizePublishConfig(plan?.publishConfig);
+      customWorkflowGraph = compileFreeFlowToWorkflowGraph({
+        steps: Array.isArray(plan?.steps) ? plan.steps : [],
+        enableCc: Boolean(plan?.enableCc),
+        ccRecipientIds: Array.isArray(plan?.ccRecipientIds) ? plan.ccRecipientIds : [],
+        publishConfig: normalizedPublish,
+      });
+      publishConfig = normalizedPublish;
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "自由流程编排配置无效",
+      };
+    }
+  }
+
   const payload = {
     documentId: formValue(formData, "documentId") || null,
     title: formValue(formData, "title"),
@@ -93,6 +120,8 @@ export async function saveDocumentDraftAction(formData: FormData): Promise<Docum
     urgency: formUrgency(formData),
     ...(templateKey && templateKey !== "general_document" ? { templateKey } : {}),
     ...(parsedFormData && Object.keys(parsedFormData).length > 0 ? { formData: parsedFormData } : {}),
+    ...(customWorkflowGraph ? { customWorkflowGraph } : {}),
+    ...(publishConfig ? { publishConfig } : {}),
   };
 
   const result = await saveDocumentDraft(await createSupabaseServerClient(), profileId, payload);

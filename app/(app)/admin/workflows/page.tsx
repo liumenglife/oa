@@ -4,7 +4,7 @@ import { AdminShell } from "@/app/(app)/admin/_lib";
 import { getCurrentSession } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { toggleWorkflowTemplateAction } from "@/lib/workflow-template-actions";
-import { listWorkflowTemplates } from "@/lib/workflow-templates";
+import { listWorkflowTemplates, workflowFlowModeLabels } from "@/lib/workflow-templates";
 
 type AdminWorkflowsPageProps = {
   searchParams?: Promise<{ error?: string; notice?: string }>;
@@ -76,6 +76,15 @@ export default async function AdminWorkflowsPage({ searchParams }: AdminWorkflow
                     <strong>{tpl.name}</strong>
                     <div className="item-meta-row">
                       <span className="badge badge-neutral">标识：{tpl.key}</span>
+                      <span
+                        className={
+                          tpl.flowMode === "free_flow"
+                            ? "badge badge-accent"
+                            : "badge badge-neutral"
+                        }
+                      >
+                        {workflowFlowModeLabels[tpl.flowMode]}
+                      </span>
                       <span className="badge badge-accent">版本 v{tpl.version}</span>
                       <span className="badge badge-neutral">
                         {tpl.workflowGraph.nodes.length} 节点 / {approvalNodeCount} 审批

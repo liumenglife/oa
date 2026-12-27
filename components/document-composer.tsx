@@ -2,14 +2,20 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { FreeFlowBuilder } from "@/components/free-flow-builder";
 import { previewWorkflowRoute } from "@/lib/bpm/engine";
+import {
+  compileFreeFlowToWorkflowGraph,
+  createDefaultPublishConfig,
+  type FreeFlowPlanConfig,
+} from "@/lib/bpm/free-flow";
 import {
   bpmApprovalModeLabels,
   bpmNodeTypeLabels,
   type OrgDirectorySnapshot,
 } from "@/lib/bpm/types";
 import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
-import type { WorkflowTemplateRecord } from "@/lib/workflow-templates";
+import { workflowFlowModeLabels, type WorkflowTemplateRecord } from "@/lib/workflow-templates";
 
 const urgencyOptions = Object.entries(urgencyLabels) as [DocumentUrgency, string][];
 
@@ -20,6 +26,34 @@ type DocumentComposerProps = {
   error?: string;
   action: (formData: FormData) => Promise<void>;
 };
+
+function buildInitialFreeFlowPlan(
+  directory: OrgDirectorySnapshot,
+  creatorId: string,
+): FreeFlowPlanConfig {
+  const creator = directory.profiles.find((p) => p.id === creatorId);
+  const dept = directory.departments.find((d) => d.id === creator?.departmentId);
+  const suggestedLeaderId =
+    dept?.managerId && dept.managerId !== creatorId
+      ? dept.managerId
+      : creator?.directManagerId && creator.directManagerId !== creatorId
+        ? creator.directManagerId
+        : "";
+
+  return {
+    steps: [
+      {
+        id: "step_1",
+        name: "部门主管审批",
+        approvalMode: "serial",
+        assigneeIds: suggestedLeaderId ? [suggestedLeaderId] : [],
+      },
+    ],
+    enableCc: false,
+    ccRecipientIds: [],
+    publishConfig: createDefaultPublishConfig(),
+  };
+}
 
 export function DocumentComposer({
   templates,
@@ -35,11 +69,16 @@ export function DocumentComposer({
   const [title, setTitle] = useState("");
   const [urgency, setUrgency] = useState<DocumentUrgency>("normal");
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
+  const [freeFlowPlan, setFreeFlowPlan] = useState<FreeFlowPlanConfig>(() =>
+    buildInitialFreeFlowPlan(directory, creatorId),
+  );
 
   const selectedTemplate = useMemo(
     () => templates.find((t) => t.key === selectedKey) ?? defaultTemplate,
     [defaultTemplate, selectedKey, templates],
   );
+
+  const isFreeFlow = selectedTemplate?.flowMode === "free_flow";
 
   const normalizedFormData = useMemo(() => {
     if (!selectedTemplate) return {};
@@ -59,10 +98,16 @@ export function DocumentComposer({
     return out;
   }, [customValues, selectedTemplate]);
 
-  const routePreview = useMemo(() => {
-    if (!selectedTemplate) return [];
+  const { routePreview, previewError } = useMemo(() => {
+    if (!selectedTemplate) {
+      return { routePreview: [], previewError: "" };
+    }
     try {
-      return previewWorkflowRoute(selectedTemplate.workflowGraph, {
+      const graphToPreview = isFreeFlow
+        ? compileFreeFlowToWorkflowGraph(freeFlowPlan)
+        : selectedTemplate.workflowGraph;
+
+      const steps = previewWorkflowRoute(graphToPreview, {
         documentId: "preview",
         title: title || "新单据",
         urgency,
@@ -70,10 +115,23 @@ export function DocumentComposer({
         formData: normalizedFormData,
         directory,
       });
-    } catch {
-      return [];
+      return { routePreview: steps, previewError: "" };
+    } catch (err) {
+      return {
+        routePreview: [],
+        previewError: err instanceof Error ? err.message : "请完善审批节点配置",
+      };
     }
-  }, [creatorId, directory, normalizedFormData, selectedTemplate, title, urgency]);
+  }, [
+    creatorId,
+    directory,
+    freeFlowPlan,
+    isFreeFlow,
+    normalizedFormData,
+    selectedTemplate,
+    title,
+    urgency,
+  ]);
 
   const handleSelectTemplate = (key: string) => {
     setSelectedKey(key);
@@ -100,7 +158,15 @@ export function DocumentComposer({
                 >
                   <div className="template-select-card-head">
                     <strong>{tpl.name}</strong>
-                    <span className="badge badge-neutral">v{tpl.version}</span>
+                    <span
+                      className={
+                        tpl.flowMode === "free_flow"
+                          ? "badge badge-accent"
+                          : "badge badge-neutral"
+                      }
+                    >
+                      {workflowFlowModeLabels[tpl.flowMode]}
+                    </span>
                   </div>
                   <p>{tpl.description || "标准 BPM 审批流模板"}</p>
                 </button>
@@ -120,6 +186,11 @@ export function DocumentComposer({
                 : ""
             }
           />
+          <input
+            type="hidden"
+            name="freeFlowPlanJson"
+            value={isFreeFlow ? JSON.stringify(freeFlowPlan) : ""}
+          />
 
           {error ? (
             <p className="form-error" role="alert">
@@ -138,7 +209,7 @@ export function DocumentComposer({
                   ? "例如：关于研发中心采购 5 台工作站的申请"
                   : selectedTemplate?.key === "leave_request"
                     ? "例如：个人年假申请（3天）"
-                    : "例如：关于 2026 年第二季度办公耗材采购预算的请示"
+                    : "例如：关于发布 2026 年度流程管理规范的通知"
               }
               required
             />
@@ -225,6 +296,15 @@ export function DocumentComposer({
             </select>
           </label>
 
+          {isFreeFlow ? (
+            <FreeFlowBuilder
+              value={freeFlowPlan}
+              onChange={setFreeFlowPlan}
+              directory={directory}
+              creatorId={creatorId}
+            />
+          ) : null}
+
           <div className="attachment-placeholder">
             <strong>附件说明</strong>
             <p>点击「保存草稿并继续」后将自动跳转至公文详情页，可在详情页上传附件并一键提交审批。</p>
@@ -242,30 +322,40 @@ export function DocumentComposer({
       <aside className="list-panel composer-preview" aria-labelledby="route-preview-title">
         <div className="composer-preview-head">
           <h2 id="route-preview-title">实时审批链预览</h2>
-          <small>依据组织树与当前表单数值实时动态推演</small>
+          <small>
+            {isFreeFlow
+              ? "依据你自由编排的节点、抄送与发布配置实时生成"
+              : "依据组织树与当前表单数值实时动态推演"}
+          </small>
         </div>
 
-        <ol className="route-preview-list">
-          {routePreview.map((step, idx) => (
-            <li key={`${step.nodeId}-${idx}`} className={`route-preview-item type-${step.nodeType}`}>
-              <div className="route-preview-title">
-                <strong>{step.nodeName}</strong>
-                <span className="badge badge-neutral">{bpmNodeTypeLabels[step.nodeType]}</span>
-                {step.approvalMode ? (
-                  <span className="badge badge-accent">
-                    {bpmApprovalModeLabels[step.approvalMode]}
-                  </span>
+        {previewError ? (
+          <p className="item-note" role="status">
+            {previewError}
+          </p>
+        ) : (
+          <ol className="route-preview-list">
+            {routePreview.map((step, idx) => (
+              <li key={`${step.nodeId}-${idx}`} className={`route-preview-item type-${step.nodeType}`}>
+                <div className="route-preview-title">
+                  <strong>{step.nodeName}</strong>
+                  <span className="badge badge-neutral">{bpmNodeTypeLabels[step.nodeType]}</span>
+                  {step.approvalMode ? (
+                    <span className="badge badge-accent">
+                      {bpmApprovalModeLabels[step.approvalMode]}
+                    </span>
+                  ) : null}
+                </div>
+                {step.assigneeNames.length > 0 ? (
+                  <p className="route-preview-assignees">
+                    {step.nodeType === "cc" ? "抄送对象" : "预计处理人"}：{step.assigneeNames.join("、")}
+                  </p>
                 ) : null}
-              </div>
-              {step.assigneeNames.length > 0 ? (
-                <p className="route-preview-assignees">
-                  {step.nodeType === "cc" ? "抄送对象" : "预计处理人"}：{step.assigneeNames.join("、")}
-                </p>
-              ) : null}
-              {step.note ? <small className="route-preview-note">{step.note}</small> : null}
-            </li>
-          ))}
-        </ol>
+                {step.note ? <small className="route-preview-note">{step.note}</small> : null}
+              </li>
+            ))}
+          </ol>
+        )}
       </aside>
     </div>
   );

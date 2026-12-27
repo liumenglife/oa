@@ -94,6 +94,7 @@ type DocumentStartRow = {
   status: string;
   creator_id: string;
   form_data?: Record<string, unknown> | null;
+  custom_workflow_graph?: unknown;
   document_templates?:
     | { version?: number | null; workflow_graph?: unknown }
     | { version?: number | null; workflow_graph?: unknown }[]
@@ -154,7 +155,7 @@ export async function startBpmWorkflowForDocument(
   }
 
   const docRes = await query(client, "documents")
-    .select("id,template_id,title,urgency,status,creator_id,form_data,document_templates(version,workflow_graph)")
+    .select("id,template_id,title,urgency,status,creator_id,form_data,custom_workflow_graph,document_templates(version,workflow_graph)")
     .eq("id", documentId)
     .maybeSingle();
 
@@ -171,14 +172,20 @@ export async function startBpmWorkflowForDocument(
     ? doc.document_templates[0]
     : doc.document_templates;
 
-  if (!isWorkflowGraph(template?.workflow_graph)) {
+  const effectiveGraph = isWorkflowGraph(doc.custom_workflow_graph)
+    ? doc.custom_workflow_graph
+    : isWorkflowGraph(template?.workflow_graph)
+      ? template.workflow_graph
+      : null;
+
+  if (!effectiveGraph) {
     return { fallbackLegacy: true };
   }
 
   try {
     const directory = await fetchOrgDirectory(client);
     const plan = startWorkflow({
-      graph: template.workflow_graph,
+      graph: effectiveGraph,
       context: {
         documentId: doc.id,
         title: doc.title,
@@ -192,8 +199,8 @@ export async function startBpmWorkflowForDocument(
     const rpcRes = await client.rpc("bpm_start_instance", {
       actor_profile_id: actorProfileId,
       target_document_id: doc.id,
-      template_version: template.version ?? 1,
-      graph_snapshot: template.workflow_graph,
+      template_version: template?.version ?? 1,
+      graph_snapshot: effectiveGraph,
       transition_payload: plan,
     });
 

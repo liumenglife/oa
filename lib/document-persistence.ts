@@ -1,4 +1,6 @@
 import { startBpmWorkflowForDocument, withdrawBpmDocument } from "@/lib/bpm/runtime";
+import type { BpmWorkflowGraph } from "@/lib/bpm/types";
+import type { DocumentPublishConfig } from "@/lib/bpm/free-flow";
 import type { DocumentUrgency } from "@/lib/documents";
 
 export type DocumentMutationResult = { ok: true; documentId: string } | { ok: false; error: string };
@@ -15,6 +17,8 @@ type SaveDraftInput = {
   body?: string;
   urgency?: DocumentUrgency;
   formData?: Record<string, unknown>;
+  customWorkflowGraph?: BpmWorkflowGraph | null;
+  publishConfig?: DocumentPublishConfig | null;
 };
 
 function errorMessage(error: unknown) {
@@ -70,7 +74,10 @@ export async function saveDocumentDraft(
 
   const templateKey = input.templateKey?.trim() || "general_document";
   const hasCustomForm = Boolean(input.formData && Object.keys(input.formData).length > 0);
-  const useExtendedRpc = templateKey !== "general_document" || hasCustomForm;
+  const hasCustomGraph = Boolean(input.customWorkflowGraph);
+  const hasPublishConfig = Boolean(input.publishConfig);
+  const useExtendedRpc =
+    templateKey !== "general_document" || hasCustomForm || hasCustomGraph || hasPublishConfig;
 
   if (useExtendedRpc) {
     return callDocumentRpc(
@@ -79,7 +86,9 @@ export async function saveDocumentDraft(
       {
         actor_profile_id: actorProfileId,
         body: input.body ?? "",
+        custom_workflow_graph: input.customWorkflowGraph ?? null,
         form_data: input.formData ?? {},
+        publish_config: input.publishConfig ?? {},
         target_document_id: input.documentId || null,
         template_key: templateKey,
         title,
