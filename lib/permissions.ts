@@ -7,6 +7,7 @@ export const roleLabels: Record<Role, string> = {
 };
 
 export type MenuKey =
+  | "home"
   | "workbench"
   | "todo"
   | "done"
@@ -28,6 +29,7 @@ export type MenuItem = {
 };
 
 export const menuItems: MenuItem[] = [
+  { key: "home", label: "首页", href: "/home", group: "core" },
   { key: "workbench", label: "工作台", href: "/workbench", group: "core" },
   { key: "todo", label: "待办事项", href: "/tasks/todo", group: "core" },
   { key: "done", label: "已办事项", href: "/tasks/done", group: "core" },
@@ -43,6 +45,7 @@ export const menuItems: MenuItem[] = [
 ];
 
 const menuAccess: Record<MenuKey, Role[]> = {
+  home: ["employee", "manager", "admin"],
   workbench: ["employee", "manager", "admin"],
   todo: ["employee", "manager", "admin"],
   done: ["employee", "manager", "admin"],
