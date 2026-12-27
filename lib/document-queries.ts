@@ -246,3 +246,14 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
 export function documentUrgencyLabel(urgency: DocumentUrgency) {
   return urgencyLabels[urgency] ?? urgencyLabels.normal;
 }
+
+const decisionLabels: Record<string, string> = {
+  approved: "已通过",
+  rejected: "已驳回",
+  pending: "待审批",
+  withdrawn: "已撤回",
+};
+
+export function approvalDecisionLabel(decision: string) {
+  return decisionLabels[decision] ?? decision;
+}

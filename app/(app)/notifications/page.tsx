@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
+import { markNotificationReadAction } from "@/lib/document-actions";
 import { formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
+import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function errorMessage(error: unknown) {
@@ -37,19 +39,41 @@ export default async function NotificationsPage() {
 
   return (
     <main className="app-shell">
-      <Sidebar role={session.user.role} />
+      <Sidebar role={session.user.role} user={session.user} currentPath="/notifications" />
       <section className="workbench document-page" aria-labelledby="notifications-title">
-        <p className="eyebrow">Notifications</p>
-        <h1 id="notifications-title">消息通知</h1>
-        <p className="intro">仅展示当前登录用户真实收到的站内通知。</p>
+        <header className="page-header">
+          <div>
+            <p className="eyebrow">Notifications</p>
+            <h1 id="notifications-title">消息通知</h1>
+            <p className="intro">仅展示当前登录用户真实收到的站内通知。</p>
+          </div>
+          <div className="page-header-actions">
+            <span className="identity-pill">
+              当前身份：<strong>{session.user.name}</strong> · {roleLabels[session.user.role]}
+            </span>
+          </div>
+        </header>
         {notificationError ? <p className="form-error" role="alert">通知加载失败：{notificationError}</p> : null}
         <ul className="item-list">
           {notices.map((notice) => (
             <li key={notice.id}>
-              <strong>{formatNotification(notice)}</strong>
+              <div className="item-meta-row">
+                <strong>{formatNotification(notice)}</strong>
+                <span className={notice.read ? "badge badge-neutral" : "badge badge-accent"}>
+                  {notice.read ? "已读" : "未读"}
+                </span>
+              </div>
               <span>{notice.body}</span>
-              <small>{notice.read ? "已读" : "未读"} · {notice.createdAt}</small>
-              {notice.documentId ? <Link className="text-action" href={`/documents/${notice.documentId}`}>查看公文</Link> : null}
+              <small>{notice.createdAt}</small>
+              <div className="form-actions">
+                {notice.documentId ? <Link className="text-action" href={`/documents/${notice.documentId}`}>查看公文</Link> : null}
+                {!notice.read ? (
+                  <form action={markNotificationReadAction}>
+                    <input type="hidden" name="notificationId" value={notice.id} />
+                    <button type="submit" className="inline-action-btn subtle-btn">标为已读</button>
+                  </form>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>

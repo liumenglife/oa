@@ -22,9 +22,10 @@ type NotificationRow = {
 
 type NotificationQuery = {
   select: (columns?: string) => NotificationQuery;
+  update: (values: Record<string, unknown>) => NotificationQuery;
   eq: (column: string, value: string) => NotificationQuery;
   order: (column: string, options?: { ascending?: boolean }) => PromiseLike<{ data: unknown; error: unknown }>;
-};
+} & PromiseLike<{ data: unknown; error: unknown }>;
 
 export type NotificationQueryClient = {
   from: (table: string) => unknown;
@@ -80,4 +81,23 @@ export async function listCurrentUserNotifications(client: NotificationQueryClie
 
 export function formatNotification(notification: Pick<Notification, "title">) {
   return notification.title;
+}
+
+export async function markNotificationRead(
+  client: NotificationQueryClient,
+  notificationId: string,
+  profileId: string,
+) {
+  if (!notificationId || !profileId) {
+    return;
+  }
+
+  const { error } = await query(client.from("notifications"))
+    .update({ read_at: new Date().toISOString() })
+    .eq("id", notificationId)
+    .eq("recipient_id", profileId);
+
+  if (error) {
+    throw new Error(errorMessage(error));
+  }
 }

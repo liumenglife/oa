@@ -1,10 +1,18 @@
-import { Sidebar } from "@/components/sidebar";
+import { Sidebar, type SidebarUser } from "@/components/sidebar";
 export { loadAdminPageData } from "./_data";
 
-export function AdminShell({ children }: { children: React.ReactNode }) {
+export function AdminShell({
+  children,
+  user,
+  currentPath,
+}: {
+  children: React.ReactNode;
+  user?: SidebarUser | null;
+  currentPath?: string;
+}) {
   return (
     <main className="app-shell">
-      <Sidebar role="admin" />
+      <Sidebar role="admin" user={user} currentPath={currentPath} />
       <section className="workbench document-page">{children}</section>
     </main>
   );

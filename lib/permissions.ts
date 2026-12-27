@@ -1,36 +1,39 @@
 export type Role = "employee" | "manager" | "admin";
 
+export const roleLabels: Record<Role, string> = {
+  employee: "普通员工",
+  manager: "部门主管",
+  admin: "行政管理员",
+};
+
 export type MenuKey =
   | "workbench"
   | "todo"
   | "done"
   | "mine"
   | "drafts"
-  | "library"
   | "organization"
   | "users"
   | "roles"
-  | "notifications"
-  | "settings";
+  | "notifications";
 
 export type MenuItem = {
   key: MenuKey;
   label: string;
   href: string;
+  group: "core" | "admin";
 };
 
 export const menuItems: MenuItem[] = [
-  { key: "workbench", label: "工作台", href: "/workbench" },
-  { key: "todo", label: "待办事项", href: "/tasks/todo" },
-  { key: "done", label: "已办事项", href: "/tasks/done" },
-  { key: "mine", label: "我发起的", href: "/documents/mine" },
-  { key: "drafts", label: "草稿箱", href: "/documents/drafts" },
-  { key: "library", label: "公文库", href: "/documents" },
-  { key: "organization", label: "组织架构", href: "/admin/organization" },
-  { key: "users", label: "用户管理", href: "/admin/users" },
-  { key: "roles", label: "角色权限", href: "/admin/roles" },
-  { key: "notifications", label: "消息通知", href: "/notifications" },
-  { key: "settings", label: "账号设置", href: "/settings" },
+  { key: "workbench", label: "工作台", href: "/workbench", group: "core" },
+  { key: "todo", label: "待办事项", href: "/tasks/todo", group: "core" },
+  { key: "done", label: "已办事项", href: "/tasks/done", group: "core" },
+  { key: "mine", label: "我发起的", href: "/documents/mine", group: "core" },
+  { key: "drafts", label: "草稿箱", href: "/documents/drafts", group: "core" },
+  { key: "notifications", label: "消息通知", href: "/notifications", group: "core" },
+  { key: "organization", label: "组织架构", href: "/admin/organization", group: "admin" },
+  { key: "users", label: "用户管理", href: "/admin/users", group: "admin" },
+  { key: "roles", label: "角色权限", href: "/admin/roles", group: "admin" },
 ];
 
 const menuAccess: Record<MenuKey, Role[]> = {
@@ -39,12 +42,10 @@ const menuAccess: Record<MenuKey, Role[]> = {
   done: ["employee", "manager", "admin"],
   mine: ["employee", "manager", "admin"],
   drafts: ["employee", "manager", "admin"],
-  library: ["employee", "manager", "admin"],
+  notifications: ["employee", "manager", "admin"],
   organization: ["admin"],
   users: ["admin"],
   roles: ["admin"],
-  notifications: ["employee", "manager", "admin"],
-  settings: ["employee", "manager", "admin"],
 };
 
 export function canAccessMenu(role: Role, menu: MenuKey) {

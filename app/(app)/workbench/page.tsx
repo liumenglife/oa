@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
+import { markNotificationReadAction } from "@/lib/document-actions";
 import { formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
+import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCurrentUserWorkbenchSummary } from "@/lib/workbench-queries";
 
@@ -47,13 +49,25 @@ export default async function WorkbenchPage() {
 
   return (
     <main className="app-shell">
-      <Sidebar role={session.user.role} />
+      <Sidebar role={session.user.role} user={session.user} currentPath="/workbench" />
       <section className="workbench document-page" aria-labelledby="workbench-title">
-        <p className="eyebrow">Role-aware Workbench</p>
-        <h1 id="workbench-title">工作台</h1>
-        <p className="intro">
-          当前展示 {session.user.name} 在真实业务数据中的待办、已办、我发起和草稿统计。
-        </p>
+        <header className="page-header">
+          <div>
+            <p className="eyebrow">Role-aware Workbench</p>
+            <h1 id="workbench-title">工作台</h1>
+            <p className="intro">
+              当前展示 {session.user.name} 在真实业务数据中的待办、已办、我发起和草稿统计。
+            </p>
+          </div>
+          <div className="page-header-actions">
+            <span className="identity-pill">
+              当前身份：<strong>{session.user.name}</strong> · {roleLabels[session.user.role]}
+            </span>
+            <Link className="inline-action-btn" href="/documents/new">
+              + 起草公文
+            </Link>
+          </div>
+        </header>
         <div className="summary-grid four-up">
           {countLinks.map((card) => (
             <Link className="summary-card summary-link" href={card.href} key={card.key}>
@@ -72,9 +86,29 @@ export default async function WorkbenchPage() {
             <ul className="item-list">
               {notices.map((notice) => (
                 <li key={notice.id}>
-                  <strong>{formatNotification(notice)}</strong>
+                  <div className="item-meta-row">
+                    <strong>{formatNotification(notice)}</strong>
+                    <span className={notice.read ? "badge badge-neutral" : "badge badge-accent"}>
+                      {notice.read ? "已读" : "未读"}
+                    </span>
+                  </div>
                   <span>{notice.body}</span>
                   <small>{notice.createdAt}</small>
+                  <div className="form-actions">
+                    {notice.documentId ? (
+                      <Link className="text-action" href={`/documents/${notice.documentId}`}>
+                        查看公文
+                      </Link>
+                    ) : null}
+                    {!notice.read ? (
+                      <form action={markNotificationReadAction}>
+                        <input type="hidden" name="notificationId" value={notice.id} />
+                        <button type="submit" className="inline-action-btn subtle-btn">
+                          标为已读
+                        </button>
+                      </form>
+                    ) : null}
+                  </div>
                 </li>
               ))}
             </ul>
