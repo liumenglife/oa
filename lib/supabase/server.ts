@@ -1,9 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { assertSupabaseConfig } from "./config";
 
-export async function createSupabaseServerClient() {
+const loadSupabaseServerClient = cache(async () => {
   const { url, anonKey } = assertSupabaseConfig();
   const cookieStore = await cookies();
 
@@ -33,6 +34,10 @@ export async function createSupabaseServerClient() {
       },
     },
   );
+});
+
+export async function createSupabaseServerClient() {
+  return loadSupabaseServerClient();
 }
 
 export function createSupabaseServiceRoleClient() {
