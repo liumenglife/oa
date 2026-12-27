@@ -3,7 +3,7 @@ import { Sidebar } from "@/components/sidebar";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
 import { markNotificationReadAction } from "@/lib/document-actions";
-import { documentUrgencyLabel, listMyDocuments, listTodoApprovalTasks } from "@/lib/document-queries";
+import { documentUrgencyLabel, listTodoApprovalTasks } from "@/lib/document-queries";
 import { extractNotificationDocumentTitle, formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
 import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -38,12 +38,10 @@ export default async function WorkbenchPage() {
   }
 
   const supabase = await createSupabaseServerClient();
-  const [counts, todoTasks, myDocuments] = await Promise.all([
+  const [counts, todoTasks] = await Promise.all([
     getCurrentUserWorkbenchSummary(supabase, session.user.id),
     listTodoApprovalTasks(supabase, session.user.id),
-    listMyDocuments(supabase, session.user.id),
   ]);
-  const recentMyDocuments = myDocuments.slice(0, 5);
   const activeTaskIds = new Set(todoTasks.map((task) => task.id));
   let notices: Awaited<ReturnType<typeof listCurrentUserNotifications>> = [];
   let notificationError = "";
@@ -126,35 +124,6 @@ export default async function WorkbenchPage() {
             </ul>
           )}
         </section>
-        {recentMyDocuments.length > 0 ? (
-          <section className="list-panel" aria-labelledby="workbench-mine-title">
-            <div className="attachment-header">
-              <h2 id="workbench-mine-title">我发起的公文</h2>
-              <Link className="text-action" href="/documents/mine">
-                查看全部
-              </Link>
-            </div>
-            <ul className="item-list">
-              {recentMyDocuments.map((doc) => (
-                <li key={doc.id}>
-                  <strong>
-                    <Link className="item-title-link" href={`/documents/${doc.id}`}>
-                      {doc.title}
-                    </Link>
-                  </strong>
-                  <div className="item-meta-row">
-                    <span className="badge badge-neutral">{doc.currentStep}</span>
-                    <span className={doc.status === "approved" ? "badge badge-success" : "badge badge-accent"}>
-                      {documentStatusLabels[doc.status]}
-                    </span>
-                    <span className="badge badge-neutral">{documentUrgencyLabel(doc.urgency)}</span>
-                  </div>
-                  <small>更新时间：{doc.updatedAt}</small>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
         <section className="list-panel" aria-labelledby="notice-title">
           <h2 id="notice-title">站内通知</h2>
           {notificationError ? <p className="form-error" role="alert">通知加载失败：{notificationError}</p> : null}
