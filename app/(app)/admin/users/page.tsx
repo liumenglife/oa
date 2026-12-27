@@ -2,7 +2,7 @@ import { AdminShell, loadAdminPageData } from "../_lib";
 import { createManagedUserAction, updateUserAssignmentAction } from "@/lib/admin-actions";
 
 export default async function AdminUsersPage() {
-  const { data } = await loadAdminPageData();
+  const { session, data } = await loadAdminPageData();
   async function updateUserAssignment(formData: FormData) {
     "use server";
     await updateUserAssignmentAction(formData);
@@ -13,7 +13,7 @@ export default async function AdminUsersPage() {
   }
 
   return (
-    <AdminShell>
+    <AdminShell user={session.user} currentPath="/admin/users">
       <p className="eyebrow">Admin Console</p>
       <h1>用户管理</h1>
       <p className="intro">管理员可创建真实登录账号，并调整用户部门归属与角色分配。</p>

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
-import { documentUrgencyLabel, listDoneApprovalTasks } from "@/lib/document-queries";
+import { approvalDecisionLabel, documentUrgencyLabel, listDoneApprovalTasks } from "@/lib/document-queries";
+import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function DoneTasksPage() {
@@ -27,21 +28,39 @@ export default async function DoneTasksPage() {
 
   return (
     <main className="app-shell">
-      <Sidebar role={session.user.role} />
+      <Sidebar role={session.user.role} user={session.user} currentPath="/tasks/done" />
       <section className="workbench document-page" aria-labelledby="done-title">
-        <p className="eyebrow">Completed Tasks</p>
-        <h1 id="done-title">已办事项</h1>
-        <p className="intro">仅展示当前用户已经通过或驳回的真实审批任务。</p>
+        <header className="page-header">
+          <div>
+            <p className="eyebrow">Completed Tasks</p>
+            <h1 id="done-title">已办事项</h1>
+            <p className="intro">仅展示当前用户已经通过或驳回的真实审批任务。</p>
+          </div>
+          <div className="page-header-actions">
+            <span className="identity-pill">
+              当前身份：<strong>{session.user.name}</strong> · {roleLabels[session.user.role]}
+            </span>
+          </div>
+        </header>
         <ul className="item-list">
           {items.map((item) => (
             <li key={item.id}>
               <strong>{item.title}</strong>
-              <span>{item.currentStep} · {documentStatusLabels[item.status]} · {documentUrgencyLabel(item.urgency)}</span>
-              <small>{item.creatorName} · {item.decision} · {item.handledAt}</small>
+              <div className="item-meta-row">
+                <span className="badge badge-accent">{item.currentStep}</span>
+                <span className="badge badge-neutral">{documentStatusLabels[item.status]}</span>
+                <span className="badge badge-neutral">{documentUrgencyLabel(item.urgency)}</span>
+                <span className={item.decision === "rejected" ? "badge badge-danger" : "badge badge-success"}>
+                  {approvalDecisionLabel(item.decision)}
+                </span>
+              </div>
+              <small>发起人：{item.creatorName} · 处理时间：{item.handledAt}</small>
               {item.decision === "rejected" ? (
                 <p className="item-note">已驳回到起草，发起人重新编辑后可再次提交</p>
               ) : (
-                <Link className="text-action" href={`/documents/${item.documentId}`}>查看详情</Link>
+                <div className="form-actions">
+                  <Link className="text-action" href={`/documents/${item.documentId}`}>查看详情</Link>
+                </div>
               )}
             </li>
           ))}

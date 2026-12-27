@@ -2,14 +2,14 @@ import { AdminShell, loadAdminPageData } from "../_lib";
 import { createDepartmentAction } from "@/lib/admin-actions";
 
 export default async function AdminOrganizationPage() {
-  const { data } = await loadAdminPageData();
+  const { session, data } = await loadAdminPageData();
   async function createDepartment(formData: FormData) {
     "use server";
     await createDepartmentAction(formData);
   }
 
   return (
-    <AdminShell>
+    <AdminShell user={session.user} currentPath="/admin/organization">
       <p className="eyebrow">Admin Console</p>
       <h1>组织架构</h1>
       <p className="intro">管理员可查看部门树/部门列表，并新增基础部门用于后续流程审批人配置。</p>

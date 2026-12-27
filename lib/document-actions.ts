@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createAttachmentDownloadUrl, uploadDocumentAttachment, type AttachmentDownloadResult, type AttachmentMutationResult } from "@/lib/attachment-persistence";
 import { approveDocumentTask, rejectDocumentTask } from "@/lib/approval-persistence";
 import { getCurrentSession } from "@/lib/auth";
+import { markNotificationRead } from "@/lib/notifications";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument, type DocumentMutationResult } from "@/lib/document-persistence";
 import type { DocumentUrgency } from "@/lib/documents";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -33,6 +34,8 @@ async function requireProfileId() {
 }
 
 function revalidateDocumentViews(documentId?: string) {
+  revalidatePath("/workbench");
+  revalidatePath("/notifications");
   revalidatePath("/documents/drafts");
   revalidatePath("/documents/mine");
   if (documentId) {
@@ -114,4 +117,15 @@ export async function uploadDocumentAttachmentAction(formData: FormData): Promis
 export async function createAttachmentDownloadUrlAction(formData: FormData): Promise<AttachmentDownloadResult> {
   const profileId = await requireProfileId();
   return createAttachmentDownloadUrl(await createSupabaseServerClient(), profileId, formValue(formData, "attachmentId"));
+}
+
+export async function markNotificationReadAction(formData: FormData): Promise<void> {
+  const profileId = await requireProfileId();
+  const notificationId = formValue(formData, "notificationId");
+  if (!notificationId) {
+    return;
+  }
+  await markNotificationRead(await createSupabaseServerClient(), notificationId, profileId);
+  revalidatePath("/notifications");
+  revalidatePath("/workbench");
 }

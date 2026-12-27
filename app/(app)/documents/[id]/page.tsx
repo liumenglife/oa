@@ -1,16 +1,22 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ApprovalPanel } from "@/components/approval-panel";
 import { Sidebar } from "@/components/sidebar";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
-import { createAttachmentDownloadUrlAction, uploadDocumentAttachmentAction } from "@/lib/document-actions";
+import {
+  createAttachmentDownloadUrlAction,
+  submitDocumentDraftAction,
+  uploadDocumentAttachmentAction,
+} from "@/lib/document-actions";
 import { requireAuthenticatedRole } from "@/lib/document-access";
-import { documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
+import { approvalDecisionLabel, documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
+import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 type DocumentDetailPageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ error?: string }>;
+  searchParams?: Promise<{ error?: string; saved?: string }>;
 };
 
 export default async function DocumentDetailPage({ params: routeParams, searchParams }: DocumentDetailPageProps) {
@@ -27,6 +33,15 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
     notFound();
   }
 
+  const submitFromDetailAction = async (formData: FormData) => {
+    "use server";
+
+    const result = await submitDocumentDraftAction(formData);
+    if (!result.ok) {
+      redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
+    }
+    redirect(`/documents/${id}`);
+  };
   const uploadAttachmentFormAction = async (formData: FormData) => {
     "use server";
 
@@ -47,15 +62,34 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
 
   return (
     <main className="app-shell">
-      <Sidebar role={role} />
+      <Sidebar role={role} user={session.user} currentPath="/documents/mine" />
       <section className="workbench document-page" aria-labelledby="document-title">
-        <p className="eyebrow">Document Detail</p>
-        <div className="document-heading">
+        <header className="page-header">
           <div>
+            <p className="eyebrow">Document Detail</p>
             <h1 id="document-title">{document.title}</h1>
-            <p className="intro">发起人：{document.creatorName}</p>
+            <p className="intro">发起人：{document.creatorName} · 更新时间：{document.updatedAt}</p>
           </div>
-        </div>
+          <div className="page-header-actions">
+            {session.user ? (
+              <span className="identity-pill">
+                当前身份：<strong>{session.user.name}</strong> · {roleLabels[session.user.role]}
+              </span>
+            ) : null}
+            {document.canSubmit ? (
+              <form action={submitFromDetailAction}>
+                <input type="hidden" name="documentId" value={document.id} />
+                <button type="submit" className="inline-action-btn">提交审批</button>
+              </form>
+            ) : null}
+            <Link className="text-action" href="/documents/mine">返回列表</Link>
+          </div>
+        </header>
+        {params?.saved === "1" ? (
+          <p className="form-success" role="status">
+            草稿已保存。你可以继续在下方上传附件，或直接点击右上角「提交审批」。
+          </p>
+        ) : null}
         <dl className="document-meta">
           <div>
             <dt>状态</dt>
@@ -101,8 +135,10 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
           {document.history.map((record) => (
             <article key={`${record.actor}-${record.actedAt}`}>
               <strong>{record.actor}</strong>
-              <span>{record.action}</span>
-              <p>{record.comment}</p>
+              <span className={record.action === "rejected" ? "badge badge-danger" : record.action === "approved" ? "badge badge-success" : "badge badge-neutral"}>
+                {approvalDecisionLabel(record.action)}
+              </span>
+              {record.comment ? <p>{record.comment}</p> : null}
               <small>{record.actedAt}</small>
             </article>
           ))}
