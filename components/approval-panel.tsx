@@ -32,20 +32,19 @@ export function ApprovalPanel({ document, error }: ApprovalPanelProps) {
     <aside className="approval-panel" aria-labelledby="approval-panel-title">
       <h2 id="approval-panel-title">审批处理</h2>
       {error ? <p className="form-error" role="alert">审批处理失败：{error}</p> : null}
-      <div className="approval-actions">
-        <form action={approveTask}>
-          <input type="hidden" name="taskId" value={document.currentTaskId} />
+      <form className="approval-actions" action={approveTask}>
+        <input type="hidden" name="taskId" value={document.currentTaskId} />
+        <label>
+          审批意见（通过时选填，驳回时必填）
+          <textarea name="comment" placeholder="可填写审批意见，如“同意采购”；若驳回请填写驳回原因。" rows={3} />
+        </label>
+        <div className="form-actions">
           <button type="submit">通过</button>
-        </form>
-        <form action={rejectTask}>
-          <input type="hidden" name="taskId" value={document.currentTaskId} />
-          <label>
-            驳回意见
-            <textarea name="comment" placeholder="填写驳回原因，公文将回到起草。" rows={4} required />
-          </label>
-          <button type="submit">驳回到起草</button>
-        </form>
-      </div>
+          <button type="submit" formAction={rejectTask} className="danger-btn">
+            驳回到起草
+          </button>
+        </div>
+      </form>
     </aside>
   );
 }
