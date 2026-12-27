@@ -10,6 +10,7 @@ import {
 } from "@/lib/document-actions";
 import type { DocumentDetail } from "@/lib/document-queries";
 import { buildOrgTree, flattenOrgTree } from "@/lib/org-tree";
+import { resolveRedHeaderDefaults } from "@/lib/portal";
 import { publishDocumentOnApproveAction } from "@/lib/portal-actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadOrgDirectory } from "@/lib/workflow-templates";
@@ -40,6 +41,9 @@ export async function ApprovalPanel({ document, error }: ApprovalPanelProps) {
     document.currentTaskStepKey === ADMIN_PUBLISH_CONFIRM_NODE_ID;
 
   const flatOrgNodes = flattenOrgTree(buildOrgTree(directory.departments));
+  const creatorProfile = directory.profiles.find((p) => p.id === document.creatorId);
+  const creatorDept = directory.departments.find((d) => d.id === creatorProfile?.departmentId);
+  const redHeaderDefaults = resolveRedHeaderDefaults(directory.departments, creatorDept?.name);
   const transferableProfiles = directory.profiles.filter(
     (p) => p.id !== currentProfileId && p.id !== document.creatorId,
   );
@@ -123,6 +127,19 @@ export async function ApprovalPanel({ document, error }: ApprovalPanelProps) {
             defaultDocNumber={document.publishConfig?.docNumber ?? ""}
             defaultIsPinned={Boolean(document.publishConfig?.isPinned)}
             defaultCoverImageUrl={document.publishConfig?.coverImageUrl ?? ""}
+            defaultHeaderOrgName={
+              document.publishConfig?.headerOrgName || redHeaderDefaults.headerOrgName
+            }
+            defaultRecipientOrg={document.publishConfig?.recipientOrg ?? ""}
+            defaultSignOrgName={
+              document.publishConfig?.signOrgName || redHeaderDefaults.signOrgName
+            }
+            defaultIssueDate={
+              document.publishConfig?.issueDate || redHeaderDefaults.issueDate
+            }
+            defaultPrintOrgName={
+              document.publishConfig?.printOrgName || redHeaderDefaults.printOrgName
+            }
             orgOptions={flatOrgNodes.map((o) => ({ id: o.id, pathLabel: o.pathLabel }))}
           />
         ) : null}

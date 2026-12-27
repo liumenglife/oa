@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AdminShell } from "@/app/(app)/admin/_lib";
 import { PublishScopeFields } from "@/components/publish-scope-fields";
+import { WordRichEditor } from "@/components/word-rich-editor";
 import { getCurrentSession } from "@/lib/auth";
 import { publishCategoryLabels, publishScopeLabels } from "@/lib/bpm/free-flow";
 import { buildOrgTree, flattenOrgTree } from "@/lib/org-tree";
-import { listPublishedArticles } from "@/lib/portal";
+import { listPublishedArticles, resolveRedHeaderDefaults } from "@/lib/portal";
 import { quickPublishArticleAction, unpublishArticleAction } from "@/lib/portal-actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadOrgDirectory } from "@/lib/workflow-templates";
@@ -31,6 +32,9 @@ export default async function AdminPublishPage({ searchParams }: AdminPublishPag
 
   const flatOrgNodes = flattenOrgTree(buildOrgTree(directory.departments));
   const orgNameMap = new Map(flatOrgNodes.map((o) => [o.id, o.name]));
+  const adminProfile = directory.profiles.find((p) => p.id === session.user?.id);
+  const adminDept = directory.departments.find((d) => d.id === adminProfile?.departmentId);
+  const redHeaderDefaults = resolveRedHeaderDefaults(directory.departments, adminDept?.name);
 
   const handleQuickPublish = async (formData: FormData) => {
     "use server";
@@ -97,8 +101,12 @@ export default async function AdminPublishPage({ searchParams }: AdminPublishPag
           </label>
 
           <PublishScopeFields
-            defaultCategory="notice"
+            defaultCategory="red_header"
             defaultScopeType="all"
+            defaultHeaderOrgName={redHeaderDefaults.headerOrgName}
+            defaultSignOrgName={redHeaderDefaults.signOrgName}
+            defaultIssueDate={redHeaderDefaults.issueDate}
+            defaultPrintOrgName={redHeaderDefaults.printOrgName}
             orgOptions={flatOrgNodes.map((o) => ({ id: o.id, pathLabel: o.pathLabel }))}
           />
 
@@ -107,15 +115,15 @@ export default async function AdminPublishPage({ searchParams }: AdminPublishPag
             <input name="summary" placeholder="用于首页头条卡片展示的简短摘要" />
           </label>
 
-          <label>
-            <span>正式正文</span>
-            <textarea
+          <div className="editor-field-block">
+            <span className="editor-field-label">正式正文（Word 所见即所得）</span>
+            <WordRichEditor
               name="body"
-              rows={8}
-              placeholder="填写面向全集团或指定子公司发布的正式通知、新闻或制度正文"
+              label="正式正文"
+              placeholder="在此撰写面向全集团或指定子公司发布的正式红头文件、通知或新闻正文"
               required
             />
-          </label>
+          </div>
 
           <div className="form-actions">
             <button type="submit">立即发布到门户首页</button>

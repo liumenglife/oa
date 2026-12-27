@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { getPublishedArticleDetail, listPublishedArticles } from "@/lib/portal";
+import {
+  getPublishedArticleDetail,
+  listPublishedArticles,
+  resolveRedHeaderDefaults,
+} from "@/lib/portal";
 
 describe("门户正式发文服务", () => {
   it("按置顶优先与发布时间倒序读取已发布文章列表", async () => {
@@ -111,5 +115,20 @@ describe("门户正式发文服务", () => {
       actor_profile_id: "p-normal-reader",
       target_article_id: "art-1",
     });
+  });
+
+  it("自动根据组织树顶层公司与发文部门推算国标红头文件默认套红要素", () => {
+    const defaults = resolveRedHeaderDefaults(
+      [
+        { name: "三一集团", parentId: null, orgType: "company" },
+        { name: "综合管理部", parentId: "root", orgType: "department" },
+      ],
+      "综合管理部",
+    );
+
+    expect(defaults.headerOrgName).toBe("三一集团");
+    expect(defaults.signOrgName).toBe("三一集团综合管理部");
+    expect(defaults.printOrgName).toBe("三一集团综合管理部办公室");
+    expect(defaults.issueDate).toMatch(/^\d{4}年\d{1,2}月\d{1,2}日$/);
   });
 });

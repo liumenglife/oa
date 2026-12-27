@@ -32,6 +32,7 @@ import {
 } from "@/lib/bpm/free-flow";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument, type DocumentMutationResult } from "@/lib/document-persistence";
 import type { DocumentUrgency } from "@/lib/documents";
+import { isRichTextEmpty, normalizeRichTextForStorage } from "@/lib/rich-text";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 function formValue(formData: FormData, key: string) {
@@ -114,10 +115,16 @@ export async function saveDocumentDraftAction(formData: FormData): Promise<Docum
     }
   }
 
+  const rawBody = formValue(formData, "body");
+  const normalizedBody = normalizeRichTextForStorage(rawBody);
+  if (rawBody && isRichTextEmpty(normalizedBody)) {
+    return { ok: false, error: "公文正文不能为空" };
+  }
+
   const payload = {
     documentId: formValue(formData, "documentId") || null,
     title: formValue(formData, "title"),
-    body: formValue(formData, "body"),
+    body: normalizedBody,
     urgency: formUrgency(formData),
     ...(templateKey && templateKey !== "general_document" ? { templateKey } : {}),
     ...(parsedFormData && Object.keys(parsedFormData).length > 0 ? { formData: parsedFormData } : {}),

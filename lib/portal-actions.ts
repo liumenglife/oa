@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { approveDocumentTask } from "@/lib/approval-persistence";
 import { getCurrentSession } from "@/lib/auth";
+import { isRichTextEmpty, normalizeRichTextForStorage } from "@/lib/rich-text";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export type PublishActionResult =
@@ -85,7 +86,7 @@ function revalidatePortalViews(documentId?: string, articleId?: string) {
 }
 
 /**
- * OA 管理员在「确认发布」节点核定正式文号、栏目、可见范围、置顶后一键确认发布并完成 BPM 节点审批。
+ * OA 管理员在「确认发布」节点核定正式文号、栏目、套红要素、可见范围、置顶后一键确认发布并完成 BPM 节点审批。
  */
 export async function publishDocumentOnApproveAction(
   formData: FormData,
@@ -100,9 +101,15 @@ export async function publishDocumentOnApproveAction(
     const scopeType = formString(formData, "scopeType") || "all";
     const scopeDepartmentIds =
       scopeType === "departments" ? formStringList(formData, "scopeDepartmentIds") : [];
-    const isPinned = formString(formData, "isPinned") === "on" || formString(formData, "isPinned") === "true";
+    const isPinned =
+      formString(formData, "isPinned") === "on" || formString(formData, "isPinned") === "true";
     const coverImageUrl = formString(formData, "coverImageUrl");
     const summary = formString(formData, "summary");
+    const headerOrgName = formString(formData, "headerOrgName");
+    const recipientOrg = formString(formData, "recipientOrg");
+    const signOrgName = formString(formData, "signOrgName");
+    const issueDate = formString(formData, "issueDate");
+    const printOrgName = formString(formData, "printOrgName");
 
     if (!documentId || !taskId) {
       return { ok: false, error: "缺少公文或待办任务标识" };
@@ -124,6 +131,11 @@ export async function publishDocumentOnApproveAction(
       article_is_pinned: isPinned,
       article_cover_image_url: coverImageUrl,
       article_summary: summary,
+      article_header_org_name: headerOrgName,
+      article_recipient_org: recipientOrg,
+      article_sign_org_name: signOrgName,
+      article_issue_date: issueDate,
+      article_print_org_name: printOrgName,
     });
 
     if (publishRes.error) {
@@ -135,7 +147,6 @@ export async function publishDocumentOnApproveAction(
     // 2. 推进 BPM 流程审批节点（自动触发后续末尾抄送与流程归档）
     const approveRes = await approveDocumentTask(client, admin.id, taskId, comment);
     if (!approveRes.ok) {
-      // 若 BPM 审批推进失败，立刻将刚发布的文章回滚为下架态防止脏发布
       if (articleId) {
         await client.rpc("admin_unpublish_article", {
           actor_profile_id: admin.id,
@@ -161,20 +172,27 @@ export async function quickPublishArticleAction(
   try {
     const admin = await requireAdminSession();
     const title = formString(formData, "title");
-    const body = formString(formData, "body");
+    const rawBody = formString(formData, "body");
+    const body = normalizeRichTextForStorage(rawBody);
     const category = formString(formData, "category") || "notice";
     const docNumber = formString(formData, "docNumber");
     const scopeType = formString(formData, "scopeType") || "all";
     const scopeDepartmentIds =
       scopeType === "departments" ? formStringList(formData, "scopeDepartmentIds") : [];
-    const isPinned = formString(formData, "isPinned") === "on" || formString(formData, "isPinned") === "true";
+    const isPinned =
+      formString(formData, "isPinned") === "on" || formString(formData, "isPinned") === "true";
     const coverImageUrl = formString(formData, "coverImageUrl");
     const summary = formString(formData, "summary");
+    const headerOrgName = formString(formData, "headerOrgName");
+    const recipientOrg = formString(formData, "recipientOrg");
+    const signOrgName = formString(formData, "signOrgName");
+    const issueDate = formString(formData, "issueDate");
+    const printOrgName = formString(formData, "printOrgName");
 
     if (!title) {
       return { ok: false, error: "发布标题不能为空" };
     }
-    if (!body) {
+    if (!body || isRichTextEmpty(body)) {
       return { ok: false, error: "发布正文不能为空" };
     }
     if (scopeType === "departments" && scopeDepartmentIds.length === 0) {
@@ -193,6 +211,11 @@ export async function quickPublishArticleAction(
       article_is_pinned: isPinned,
       article_cover_image_url: coverImageUrl,
       article_summary: summary,
+      article_header_org_name: headerOrgName,
+      article_recipient_org: recipientOrg,
+      article_sign_org_name: signOrgName,
+      article_issue_date: issueDate,
+      article_print_org_name: printOrgName,
     });
 
     if (res.error) {

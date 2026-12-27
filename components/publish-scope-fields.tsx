@@ -20,6 +20,11 @@ type PublishScopeFieldsProps = {
   defaultDocNumber?: string;
   defaultIsPinned?: boolean;
   defaultCoverImageUrl?: string;
+  defaultHeaderOrgName?: string;
+  defaultRecipientOrg?: string;
+  defaultSignOrgName?: string;
+  defaultIssueDate?: string;
+  defaultPrintOrgName?: string;
   orgOptions: OrgScopeOption[];
 };
 
@@ -32,8 +37,14 @@ export function PublishScopeFields({
   defaultDocNumber = "",
   defaultIsPinned = false,
   defaultCoverImageUrl = "",
+  defaultHeaderOrgName = "",
+  defaultRecipientOrg = "",
+  defaultSignOrgName = "",
+  defaultIssueDate = "",
+  defaultPrintOrgName = "",
   orgOptions,
 }: PublishScopeFieldsProps) {
+  const [category, setCategory] = useState<PublishCategory>(defaultCategory);
   const [scopeType, setScopeType] = useState<PublishScopeType>(defaultScopeType);
   const [selectedIds, setSelectedIds] = useState<string[]>(defaultScopeDepartmentIds);
 
@@ -48,7 +59,11 @@ export function PublishScopeFields({
       <div className="composer-field-grid">
         <label>
           <span>发布栏目</span>
-          <select name="category" defaultValue={defaultCategory}>
+          <select
+            name="category"
+            value={category}
+            onChange={(e) => setCategory(e.target.value as PublishCategory)}
+          >
             {categories.map((cat) => (
               <option key={cat} value={cat}>
                 {publishCategoryLabels[cat]}
@@ -62,7 +77,7 @@ export function PublishScopeFields({
           <input
             name="docNumber"
             defaultValue={defaultDocNumber}
-            placeholder="例如：三一发〔2026〕001号"
+            placeholder="例如：三一发〔2026〕103号"
           />
         </label>
 
@@ -90,6 +105,57 @@ export function PublishScopeFields({
           />
         </label>
       </div>
+
+      {category === "red_header" ? (
+        <div className="red-header-fields-box">
+          <div className="red-header-fields-head">
+            <strong>红头文件标准套红要素（GB/T 9704）</strong>
+            <small>选择「红头文件」栏目将按标准 A4 套红双线、三号仿宋、右空四字落款与版记格式发布</small>
+          </div>
+          <div className="composer-field-grid">
+            <label>
+              <span>红头文头机关（如：三一集团）</span>
+              <input
+                name="headerOrgName"
+                defaultValue={defaultHeaderOrgName}
+                placeholder="默认读取组织树顶层公司名"
+              />
+            </label>
+            <label>
+              <span>主送机关（选填）</span>
+              <input
+                name="recipientOrg"
+                defaultValue={defaultRecipientOrg}
+                placeholder="例如：各事业部、各部门"
+              />
+            </label>
+            <label>
+              <span>落款发文机关署名</span>
+              <input
+                name="signOrgName"
+                defaultValue={defaultSignOrgName}
+                placeholder="例如：三一集团综合管理部"
+              />
+            </label>
+            <label>
+              <span>成文日期（阿拉伯数字格式）</span>
+              <input
+                name="issueDate"
+                defaultValue={defaultIssueDate}
+                placeholder="例如：2026年12月27日"
+              />
+            </label>
+            <label className="composer-field-full">
+              <span>版记印发机关（页脚左侧）</span>
+              <input
+                name="printOrgName"
+                defaultValue={defaultPrintOrgName}
+                placeholder="例如：三一集团综合管理部办公室"
+              />
+            </label>
+          </div>
+        </div>
+      ) : null}
 
       {scopeType === "departments" ? (
         <div className="cc-org-groups">

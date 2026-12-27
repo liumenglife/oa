@@ -38,6 +38,11 @@ export type DocumentPublishConfig = {
   docNumber?: string;
   isPinned?: boolean;
   coverImageUrl?: string;
+  headerOrgName?: string;
+  recipientOrg?: string;
+  signOrgName?: string;
+  issueDate?: string;
+  printOrgName?: string;
 };
 
 export type FreeFlowPlanConfig = {
@@ -87,6 +92,21 @@ export function normalizePublishConfig(raw: unknown): DocumentPublishConfig {
     ...(typeof obj.isPinned === "boolean" ? { isPinned: obj.isPinned } : {}),
     ...(typeof obj.coverImageUrl === "string" && obj.coverImageUrl.trim()
       ? { coverImageUrl: obj.coverImageUrl.trim() }
+      : {}),
+    ...(typeof obj.headerOrgName === "string" && obj.headerOrgName.trim()
+      ? { headerOrgName: obj.headerOrgName.trim() }
+      : {}),
+    ...(typeof obj.recipientOrg === "string" && obj.recipientOrg.trim()
+      ? { recipientOrg: obj.recipientOrg.trim() }
+      : {}),
+    ...(typeof obj.signOrgName === "string" && obj.signOrgName.trim()
+      ? { signOrgName: obj.signOrgName.trim() }
+      : {}),
+    ...(typeof obj.issueDate === "string" && obj.issueDate.trim()
+      ? { issueDate: obj.issueDate.trim() }
+      : {}),
+    ...(typeof obj.printOrgName === "string" && obj.printOrgName.trim()
+      ? { printOrgName: obj.printOrgName.trim() }
       : {}),
   };
 }

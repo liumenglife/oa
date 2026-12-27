@@ -21,6 +21,11 @@ export type PublishedArticleSummary = {
   status: PublishedArticleStatus;
   publishedByName: string;
   sourceDepartmentName: string;
+  headerOrgName: string;
+  recipientOrg: string;
+  signOrgName: string;
+  issueDate: string;
+  printOrgName: string;
   viewCount: number;
   publishedAt: string;
 };
@@ -53,6 +58,11 @@ type ArticleRow = {
   status: PublishedArticleStatus;
   published_by_name: string | null;
   source_department_name: string | null;
+  header_org_name?: string | null;
+  recipient_org?: string | null;
+  sign_org_name?: string | null;
+  issue_date?: string | null;
+  print_org_name?: string | null;
   view_count: number | null;
   published_at: string;
 };
@@ -77,6 +87,9 @@ export type PortalClient = {
   rpc?: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
 };
 
+const ARTICLE_SUMMARY_COLUMNS =
+  "id,document_id,title,doc_number,category,summary,cover_image_url,scope_type,scope_department_ids,is_pinned,status,published_by_name,source_department_name,header_org_name,recipient_org,sign_org_name,issue_date,print_org_name,view_count,published_at";
+
 function query(client: PortalClient, table: string): QueryLike {
   return client.from(table) as QueryLike;
 }
@@ -95,7 +108,59 @@ function formatDate(value: string | null | undefined) {
   return value ? value.replace("T", " ").slice(0, 16) : "";
 }
 
+export function formatChineseIssueDate(date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === "year")?.value ?? String(date.getFullYear());
+    const m = parts.find((p) => p.type === "month")?.value ?? String(date.getMonth() + 1);
+    const d = parts.find((p) => p.type === "day")?.value ?? String(date.getDate());
+    return `${y}年${Number(m)}月${Number(d)}日`;
+  } catch {
+    return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+  }
+}
+
+export function resolveRedHeaderDefaults(
+  departments: Array<{ name: string; parentId?: string | null; orgType?: string }>,
+  sourceDepartmentName?: string,
+) {
+  const rootCompany =
+    departments.find((d) => d.orgType === "company" && !d.parentId) ??
+    departments.find((d) => d.orgType === "company") ??
+    departments.find((d) => !d.parentId) ??
+    departments[0];
+
+  const headerOrgName = rootCompany?.name?.trim() || sourceDepartmentName?.trim() || "企业文件";
+  const deptName = sourceDepartmentName?.trim() || "";
+  const signOrgName =
+    deptName && deptName !== headerOrgName ? `${headerOrgName}${deptName}` : deptName || headerOrgName;
+  const issueDate = formatChineseIssueDate();
+  const printOrgName = `${signOrgName}办公室`;
+
+  return {
+    headerOrgName,
+    signOrgName,
+    issueDate,
+    printOrgName,
+  };
+}
+
 function mapSummary(row: ArticleRow): PublishedArticleSummary {
+  const publishedAt = formatDate(row.published_at);
+  const fallbackIssueDate = publishedAt
+    ? `${Number(publishedAt.slice(0, 4))}年${Number(publishedAt.slice(5, 7))}月${Number(publishedAt.slice(8, 10))}日`
+    : formatChineseIssueDate();
+  const headerOrgName = row.header_org_name?.trim() || "企业文件";
+  const signOrgName =
+    row.sign_org_name?.trim() || row.source_department_name?.trim() || headerOrgName;
+  const issueDate = row.issue_date?.trim() || fallbackIssueDate;
+  const printOrgName = row.print_org_name?.trim() || `${signOrgName}办公室`;
+
   return {
     id: row.id,
     documentId: row.document_id ?? null,
@@ -110,8 +175,13 @@ function mapSummary(row: ArticleRow): PublishedArticleSummary {
     status: row.status === "unpublished" ? "unpublished" : "published",
     publishedByName: row.published_by_name ?? "OA 管理员",
     sourceDepartmentName: row.source_department_name ?? "",
+    headerOrgName,
+    recipientOrg: row.recipient_org?.trim() ?? "",
+    signOrgName,
+    issueDate,
+    printOrgName,
     viewCount: typeof row.view_count === "number" ? row.view_count : 0,
-    publishedAt: formatDate(row.published_at),
+    publishedAt,
   };
 }
 
@@ -123,9 +193,7 @@ export async function listPublishedArticles(
     limit?: number;
   },
 ): Promise<PublishedArticleSummary[]> {
-  let req = query(client, "published_articles").select(
-    "id,document_id,title,doc_number,category,summary,cover_image_url,scope_type,scope_department_ids,is_pinned,status,published_by_name,source_department_name,view_count,published_at",
-  );
+  let req = query(client, "published_articles").select(ARTICLE_SUMMARY_COLUMNS);
 
   if (!options?.includeUnpublished) {
     req = req.eq("status", "published");
@@ -150,9 +218,7 @@ export async function getPublishedArticleByDocumentId(
   documentId: string,
 ): Promise<PublishedArticleSummary | null> {
   const { data, error } = await query(client, "published_articles")
-    .select(
-      "id,document_id,title,doc_number,category,summary,cover_image_url,scope_type,scope_department_ids,is_pinned,status,published_by_name,source_department_name,view_count,published_at",
-    )
+    .select(ARTICLE_SUMMARY_COLUMNS)
     .eq("document_id", documentId)
     .maybeSingle();
 
@@ -168,9 +234,7 @@ export async function getPublishedArticleDetail(
   actorProfileId?: string,
 ): Promise<PublishedArticleDetail | null> {
   const { data, error } = await query(client, "published_articles")
-    .select(
-      "id,document_id,title,doc_number,category,summary,body,cover_image_url,scope_type,scope_department_ids,is_pinned,status,published_by_name,source_department_name,view_count,published_at",
-    )
+    .select(`${ARTICLE_SUMMARY_COLUMNS},body`)
     .eq("id", articleId)
     .maybeSingle();
 

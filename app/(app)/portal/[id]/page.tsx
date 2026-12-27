@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { PrintArticleButton } from "@/components/print-article-button";
+import { RichTextViewer } from "@/components/rich-text-viewer";
 import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
 import { requireAuthenticatedRole } from "@/lib/document-access";
@@ -20,6 +22,12 @@ function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatRecipientWithColon(recipientOrg: string) {
+  const trimmed = recipientOrg.trim();
+  if (!trimmed) return "";
+  return /[：:]$/.test(trimmed) ? trimmed : `${trimmed}：`;
 }
 
 export default async function PortalArticlePage({
@@ -55,18 +63,22 @@ export default async function PortalArticlePage({
   };
 
   const isRedHeader = article.category === "red_header";
+  const formattedRecipient = formatRecipientWithColon(article.recipientOrg);
 
   return (
     <main className="app-shell">
-      <Sidebar role={role} user={session.user} currentPath="/home" />
-      <section className="workbench document-page" aria-labelledby="portal-article-title">
-        <header className="page-header">
+      <div className="no-print">
+        <Sidebar role={role} user={session.user} currentPath="/home" />
+      </div>
+      <section className="workbench document-page portal-article-stage" aria-labelledby="portal-article-title">
+        <header className="page-header no-print">
           <div>
             <Link className="text-action" href="/home">
               返回门户首页
             </Link>
           </div>
           <div className="page-header-actions">
+            <PrintArticleButton />
             {article.canOpenInternalDocument && article.documentId ? (
               <Link className="secondary-btn" href={`/documents/${article.documentId}`}>
                 查看内部审批详情
@@ -87,93 +99,179 @@ export default async function PortalArticlePage({
         </header>
 
         {params?.error ? (
-          <p className="form-error" role="alert">
+          <p className="form-error no-print" role="alert">
             操作失败：{params.error}
           </p>
         ) : null}
         {params?.notice === "unpublished" || article.status === "unpublished" ? (
-          <p className="form-error" role="status">
+          <p className="form-error no-print" role="status">
             该条公文已下架，仅管理员可见，不再对普通员工展示。
           </p>
         ) : null}
 
-        <article className={isRedHeader ? "portal-reader is-red-header" : "portal-reader"}>
-          {isRedHeader ? (
-            <div className="red-header-masthead">
-              <div className="red-header-org">企业正式发文</div>
-              {article.docNumber ? (
-                <div className="red-header-docno">{article.docNumber}</div>
-              ) : null}
-              <hr className="red-header-divider" />
+        {isRedHeader ? (
+          <div className="official-paper-wrapper">
+            <div className="official-paper-screen-bar no-print">
+              <div className="item-meta-row">
+                <span className="badge badge-danger">{publishCategoryLabels[article.category]}</span>
+                {article.isPinned ? <span className="badge badge-warning">置顶头条</span> : null}
+                <span className="badge badge-neutral">
+                  {publishScopeLabels[article.scopeType]}
+                </span>
+              </div>
+              <div className="official-paper-screen-stats">
+                <span>发布核准：{article.publishedByName}</span>
+                <span>发布时间：{article.publishedAt}</span>
+                <span>已阅读：{article.viewCount} 人</span>
+              </div>
             </div>
-          ) : null}
 
-          <div className="item-meta-row">
-            <span className={isRedHeader ? "badge badge-danger" : "badge badge-accent"}>
-              {publishCategoryLabels[article.category]}
-            </span>
-            {article.isPinned ? <span className="badge badge-warning">置顶头条</span> : null}
-            {!isRedHeader && article.docNumber ? (
-              <span className="badge badge-neutral">{article.docNumber}</span>
-            ) : null}
-            <span className="badge badge-neutral">
-              {publishScopeLabels[article.scopeType]}
-            </span>
-          </div>
+            <article className="official-red-paper" aria-label="国家标准红头文件版式">
+              {/* 1. 文头（红头大字） */}
+              <header className="official-masthead">
+                <div className="official-masthead-title">{article.headerOrgName}</div>
+                {/* 2. 上粗下细双红线 */}
+                <div className="official-double-rule" aria-hidden="true" />
+              </header>
 
-          <h1 id="portal-article-title" className="portal-reader-title">
-            {article.title}
-          </h1>
+              {/* 3. 发文字号：空一行，3号仿宋，居右空一字 */}
+              {article.docNumber ? (
+                <div className="official-doc-number">{article.docNumber}</div>
+              ) : (
+                <div className="official-doc-number is-empty" aria-hidden="true" />
+              )}
 
-          <div className="portal-reader-meta">
-            {article.sourceDepartmentName ? (
-              <span>发文部门：{article.sourceDepartmentName}</span>
-            ) : null}
-            <span>发布核准：{article.publishedByName}</span>
-            <span>发布时间：{article.publishedAt}</span>
-            <span>已阅读：{article.viewCount} 人</span>
-          </div>
+              {/* 4. 公文标题：空一行，2号小标宋/宋体居中 */}
+              <h1 id="portal-article-title" className="official-doc-title">
+                {article.title}
+              </h1>
 
-          {article.coverImageUrl ? (
-            <figure className="portal-reader-cover">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={article.coverImageUrl} alt={article.title} />
-            </figure>
-          ) : null}
+              {/* 5. 主送机关（可选）：空一行，顶格 + 全角冒号 */}
+              {formattedRecipient ? (
+                <p className="official-recipient">{formattedRecipient}</p>
+              ) : null}
 
-          <div className="portal-reader-body">{article.body}</div>
+              {/* 6. 正文：3号仿宋，自然段首行缩进两字，完整呈现 Word 富文本与表格 */}
+              <div className="official-doc-body">
+                <RichTextViewer content={article.body} variant="official" />
+              </div>
 
-          {article.attachments.length > 0 ? (
-            <section className="portal-reader-attachments" aria-labelledby="portal-att-title">
-              <h2 id="portal-att-title">正式发文附件（{article.attachments.length}）</h2>
-              <ul className="attachment-list">
-                {article.attachments.map((att) => (
-                  <li key={att.id}>
-                    <div className="attachment-item-info">
-                      <div className="attachment-item-meta">
+              {/* 7. 附件说明：左空二字「附件：」，多附件悬挂对齐 */}
+              {article.attachments.length > 0 ? (
+                <section className="official-attachments" aria-labelledby="official-att-label">
+                  <span id="official-att-label" className="official-attachments-label">
+                    附件：
+                  </span>
+                  <ol className="official-attachments-list">
+                    {article.attachments.map((att, idx) => (
+                      <li key={att.id}>
+                        <span className="official-att-index">
+                          {article.attachments.length > 1 ? `${idx + 1}. ` : ""}
+                        </span>
                         <a
-                          className="attachment-name-link"
+                          className="official-att-link"
                           href={`/api/portal/attachments/${att.id}`}
                         >
                           {att.fileName}
                         </a>
-                        <small>{formatFileSize(att.sizeBytes)}</small>
+                        <small className="official-att-size no-print">
+                          （{formatFileSize(att.sizeBytes)}，点击下载）
+                        </small>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ) : null}
+
+              {/* 8. 落款：成文日期居右空四字，发文机关署名以成文日期为准居中编排 */}
+              <div className="official-signature-wrap">
+                <div className="official-signature-inner">
+                  <div className="official-sign-org">{article.signOrgName}</div>
+                  <div className="official-sign-date">{article.issueDate}</div>
+                </div>
+              </div>
+
+              {/* 9. 版记（页脚双横线）与页码 */}
+              <footer className="official-colophon">
+                <div className="official-colophon-row">
+                  <span>{article.printOrgName}</span>
+                  <span className="official-colophon-date">{article.issueDate}印发</span>
+                </div>
+                <div className="official-page-number">— 1 —</div>
+              </footer>
+            </article>
+          </div>
+        ) : (
+          <article className="portal-reader">
+            <div className="item-meta-row">
+              <span className="badge badge-accent">
+                {publishCategoryLabels[article.category]}
+              </span>
+              {article.isPinned ? <span className="badge badge-warning">置顶头条</span> : null}
+              {article.docNumber ? (
+                <span className="badge badge-neutral">{article.docNumber}</span>
+              ) : null}
+              <span className="badge badge-neutral">
+                {publishScopeLabels[article.scopeType]}
+              </span>
+            </div>
+
+            <h1 id="portal-article-title" className="portal-reader-title">
+              {article.title}
+            </h1>
+
+            <div className="portal-reader-meta">
+              {article.sourceDepartmentName ? (
+                <span>发文部门：{article.sourceDepartmentName}</span>
+              ) : null}
+              <span>发布核准：{article.publishedByName}</span>
+              <span>发布时间：{article.publishedAt}</span>
+              <span>已阅读：{article.viewCount} 人</span>
+            </div>
+
+            {article.coverImageUrl ? (
+              <figure className="portal-reader-cover">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={article.coverImageUrl} alt={article.title} />
+              </figure>
+            ) : null}
+
+            <div className="portal-reader-body">
+              <RichTextViewer content={article.body} />
+            </div>
+
+            {article.attachments.length > 0 ? (
+              <section className="portal-reader-attachments" aria-labelledby="portal-att-title">
+                <h2 id="portal-att-title">正式发文附件（{article.attachments.length}）</h2>
+                <ul className="attachment-list">
+                  {article.attachments.map((att) => (
+                    <li key={att.id}>
+                      <div className="attachment-item-info">
+                        <div className="attachment-item-meta">
+                          <a
+                            className="attachment-name-link"
+                            href={`/api/portal/attachments/${att.id}`}
+                          >
+                            {att.fileName}
+                          </a>
+                          <small>{formatFileSize(att.sizeBytes)}</small>
+                        </div>
                       </div>
-                    </div>
-                    <div className="attachment-item-actions">
-                      <a
-                        className="attachment-action-link"
-                        href={`/api/portal/attachments/${att.id}`}
-                      >
-                        下载附件
-                      </a>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </article>
+                      <div className="attachment-item-actions no-print">
+                        <a
+                          className="attachment-action-link"
+                          href={`/api/portal/attachments/${att.id}`}
+                        >
+                          下载附件
+                        </a>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </article>
+        )}
       </section>
     </main>
   );
