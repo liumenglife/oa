@@ -1,11 +1,16 @@
-export type AttachmentMutationResult = { ok: true; attachmentId: string; documentId: string } | { ok: false; error: string };
+export type AttachmentMutationResult = { ok: true; attachmentId: string; documentId: string; fileName?: string; contentType?: string; sizeBytes?: number } | { ok: false; error: string };
 export type AttachmentDownloadResult = { ok: true; url: string } | { ok: false; error: string };
+export type AttachmentDeleteResult = { ok: true; attachmentId: string; documentId: string } | { ok: false; error: string };
+export type AttachmentContentResult =
+  | { ok: true; blob: Blob; fileName: string; contentType: string }
+  | { ok: false; error: string; status: number };
 
 type SupabaseResult<T = unknown> = { data: T | null; error: unknown };
 type StorageBucketClient = {
   upload: (path: string, file: File, options?: { contentType?: string; upsert?: boolean }) => PromiseLike<SupabaseResult<{ path?: string }>>;
   remove: (paths: string[]) => PromiseLike<SupabaseResult>;
   createSignedUrl: (path: string, expiresIn: number, options?: { download?: string }) => PromiseLike<SupabaseResult<{ signedUrl?: string }>>;
+  download?: (path: string) => PromiseLike<SupabaseResult<Blob>>;
 };
 
 export type AttachmentPersistenceClient = {
@@ -44,9 +49,21 @@ function query<T>(value: unknown) {
   return value as T;
 }
 
-function safeFileName(name: string) {
-  const normalized = name.trim().replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "");
-  return normalized || "attachment";
+function displayFileName(name: string) {
+  const cleaned = name
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/[\\/]+/g, "-")
+    .trim();
+  return cleaned || "attachment";
+}
+
+function storageObjectFileName(name: string) {
+  const trimmed = name.trim();
+  const dotIndex = trimmed.lastIndexOf(".");
+  const rawExt = dotIndex > 0 ? trimmed.slice(dotIndex).replace(/[^a-zA-Z0-9.]+/g, "").toLowerCase() : "";
+  const rawBase = dotIndex > 0 ? trimmed.slice(0, dotIndex) : trimmed;
+  const asciiBase = rawBase.replace(/[^\w-]+/g, "-").replace(/^-+|-+$/g, "");
+  return `${asciiBase || "file"}${rawExt}`;
 }
 
 function fieldFromRow(data: unknown, field: string) {
@@ -119,8 +136,8 @@ export async function uploadDocumentAttachment(
     return access;
   }
 
-  const fileName = safeFileName(file.name);
-  const objectPath = `${documentId}/${actorProfileId}/${Date.now()}-${fileName}`;
+  const fileName = displayFileName(file.name);
+  const objectPath = `${documentId}/${actorProfileId}/${Date.now()}-${storageObjectFileName(file.name)}`;
   const bucket = client.storage.from(ATTACHMENT_BUCKET);
   const uploadResult = await bucket.upload(objectPath, file, {
     contentType: file.type || "application/octet-stream",
@@ -217,4 +234,102 @@ export async function createAttachmentDownloadUrl(
   }
 
   return { ok: true, url: normalizeBrowserDownloadUrl(signedUrlResult.data.signedUrl) };
+}
+
+export async function downloadDocumentAttachmentContent(
+  client: AttachmentPersistenceClient,
+  actorProfileId: string,
+  attachmentId: string,
+): Promise<AttachmentContentResult> {
+  if (!attachmentId) {
+    return { ok: false, error: "附件不能为空", status: 400 };
+  }
+
+  const attachmentResult = await query<{
+    select: (columns?: string) => { eq: (column: string, value: string) => { single: () => Promise<SupabaseResult> } };
+  }>(client.from("attachments"))
+    .select("document_id,bucket,object_path,file_name,content_type")
+    .eq("id", attachmentId)
+    .single();
+
+  if (attachmentResult.error || !attachmentResult.data) {
+    return { ok: false, error: attachmentResult.error ? errorMessage(attachmentResult.error) : "附件不存在", status: 404 };
+  }
+
+  const documentId = fieldFromRow(attachmentResult.data, "document_id");
+  const access = await canAccessDocument(client, actorProfileId, documentId);
+  if (!access.ok) {
+    return { ok: false, error: access.error, status: 403 };
+  }
+
+  const bucket = client.storage.from(fieldFromRow(attachmentResult.data, "bucket") || ATTACHMENT_BUCKET);
+  if (!bucket.download) {
+    return { ok: false, error: "当前存储客户端不支持内容读取", status: 500 };
+  }
+
+  const downloadResult = await bucket.download(fieldFromRow(attachmentResult.data, "object_path"));
+  if (downloadResult.error || !downloadResult.data) {
+    return { ok: false, error: downloadResult.error ? errorMessage(downloadResult.error) : "附件内容读取失败", status: 502 };
+  }
+
+  return {
+    ok: true,
+    blob: downloadResult.data,
+    fileName: fieldFromRow(attachmentResult.data, "file_name") || "attachment",
+    contentType: fieldFromRow(attachmentResult.data, "content_type") || "application/octet-stream",
+  };
+}
+
+export async function deleteDocumentAttachment(
+  client: AttachmentPersistenceClient,
+  actorProfileId: string,
+  attachmentId: string,
+): Promise<AttachmentDeleteResult> {
+  if (!attachmentId) {
+    return { ok: false, error: "附件不能为空" };
+  }
+
+  const attachmentResult = await query<{
+    select: (columns?: string) => { eq: (column: string, value: string) => { single: () => Promise<SupabaseResult> } };
+  }>(client.from("attachments"))
+    .select("id,document_id,bucket,object_path,file_name")
+    .eq("id", attachmentId)
+    .single();
+
+  if (attachmentResult.error || !attachmentResult.data) {
+    return { ok: false, error: attachmentResult.error ? errorMessage(attachmentResult.error) : "附件不存在" };
+  }
+
+  const documentId = fieldFromRow(attachmentResult.data, "document_id");
+  const access = await canAccessDocument(client, actorProfileId, documentId);
+  if (!access.ok) {
+    return access;
+  }
+
+  const bucketName = fieldFromRow(attachmentResult.data, "bucket") || ATTACHMENT_BUCKET;
+  const objectPath = fieldFromRow(attachmentResult.data, "object_path");
+  const fileName = fieldFromRow(attachmentResult.data, "file_name");
+
+  const deleteRowResult = await query<{
+    delete: () => { eq: (column: string, value: string) => Promise<SupabaseResult> };
+  }>(client.from("attachments"))
+    .delete()
+    .eq("id", attachmentId);
+
+  if (deleteRowResult.error) {
+    return { ok: false, error: errorMessage(deleteRowResult.error) };
+  }
+
+  if (objectPath) {
+    await client.storage.from(bucketName).remove([objectPath]);
+  }
+
+  await client.rpc?.("append_audit_log", {
+    actor_profile_id: actorProfileId,
+    target_document_id: documentId,
+    event_action: "attachment.deleted",
+    event_details: { attachmentId, fileName },
+  });
+
+  return { ok: true, attachmentId, documentId };
 }

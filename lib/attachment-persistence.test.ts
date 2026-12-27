@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createAttachmentDownloadUrl, uploadDocumentAttachment } from "@/lib/attachment-persistence";
+import { createAttachmentDownloadUrl, deleteDocumentAttachment, downloadDocumentAttachmentContent, uploadDocumentAttachment } from "@/lib/attachment-persistence";
 
 function storageBucket(options: {
   upload?: { data: unknown; error: unknown };
@@ -24,13 +24,14 @@ function client(options: {
 } = {}) {
   const bucket = options.bucket ?? storageBucket();
   const insertSingle = vi.fn().mockResolvedValue(options.insert ?? { data: { id: "att-1", document_id: "doc-1" }, error: null });
+  const insertAttachment = vi.fn(() => ({ select: vi.fn(() => ({ single: insertSingle })) }));
   const attachmentSingle = vi.fn().mockResolvedValue(options.attachment ?? { data: { document_id: "doc-1", bucket: "oa-attachments", object_path: "doc-1/file.txt", file_name: "file.txt" }, error: null });
   const deleteEq = vi.fn().mockResolvedValue(options.delete ?? { data: null, error: null });
   const deleteFromAttachments = vi.fn(() => ({ eq: deleteEq }));
   const from = vi.fn((table: string) => {
     if (table === "attachments") {
       return {
-        insert: vi.fn(() => ({ select: vi.fn(() => ({ single: insertSingle })) })),
+        insert: insertAttachment,
         select: vi.fn(() => ({ eq: vi.fn(() => ({ single: attachmentSingle })) })),
         delete: deleteFromAttachments,
       };
@@ -53,6 +54,7 @@ function client(options: {
     from,
     storage: { from: vi.fn(() => bucket) },
     bucket,
+    insertAttachment,
     deleteFromAttachments,
     deleteEq,
   };
@@ -215,6 +217,60 @@ describe("attachment persistence service", () => {
     await expect(createAttachmentDownloadUrl(testClient, "profile-1", "att-1")).resolves.toEqual({
       ok: true,
       url: "http://127.0.0.1:54321/storage/v1/object/sign/oa-attachments/doc-1/file.txt?token=abc",
+    });
+  });
+
+  it("preserves Chinese attachment display filenames while using an ASCII storage object path", async () => {
+    const testClient = client();
+    const file = new File(["pdf-content"], "关于申请采购Claude Pro账号的报告.pdf", { type: "application/pdf" });
+
+    await expect(uploadDocumentAttachment(testClient, "profile-1", "doc-1", file)).resolves.toEqual({
+      ok: true,
+      attachmentId: "att-1",
+      documentId: "doc-1",
+    });
+
+    const [uploadedPath] = testClient.bucket.upload.mock.calls[0];
+    expect(uploadedPath).toMatch(/^doc-1\/profile-1\/\d+-.*claude-pro.*\.pdf$/i);
+    expect(testClient.insertAttachment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file_name: "关于申请采购Claude Pro账号的报告.pdf",
+      }),
+    );
+  });
+
+  it("deletes an attachment row, storage object, and writes an audit log", async () => {
+    const testClient = client();
+
+    await expect(deleteDocumentAttachment(testClient, "profile-1", "att-1")).resolves.toEqual({
+      ok: true,
+      attachmentId: "att-1",
+      documentId: "doc-1",
+    });
+
+    expect(testClient.deleteEq).toHaveBeenCalledWith("id", "att-1");
+    expect(testClient.bucket.remove).toHaveBeenCalledWith(["doc-1/file.txt"]);
+    expect(testClient.rpc).toHaveBeenCalledWith("append_audit_log", {
+      actor_profile_id: "profile-1",
+      target_document_id: "doc-1",
+      event_action: "attachment.deleted",
+      event_details: { attachmentId: "att-1", fileName: "file.txt" },
+    });
+  });
+
+  it("downloads attachment content when the storage client supports download", async () => {
+    const blob = new Blob(["hello"], { type: "text/plain" });
+    const bucket = {
+      ...storageBucket(),
+      download: vi.fn().mockResolvedValue({ data: blob, error: null }),
+    };
+    const testClient = client({ bucket });
+
+    await expect(downloadDocumentAttachmentContent(testClient, "profile-1", "att-1")).resolves.toEqual({
+      ok: true,
+      blob,
+      fileName: "file.txt",
+      contentType: "application/octet-stream",
     });
   });
 });

@@ -1,14 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ApprovalPanel } from "@/components/approval-panel";
+import { AttachmentManager } from "@/components/attachment-manager";
 import { Sidebar } from "@/components/sidebar";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
-import {
-  createAttachmentDownloadUrlAction,
-  submitDocumentDraftAction,
-  uploadDocumentAttachmentAction,
-} from "@/lib/document-actions";
+import { submitDocumentDraftAction } from "@/lib/document-actions";
 import { requireAuthenticatedRole } from "@/lib/document-access";
 import { approvalDecisionLabel, documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
 import { roleLabels } from "@/lib/permissions";
@@ -41,23 +38,6 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
       redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
     }
     redirect(`/documents/${id}`);
-  };
-  const uploadAttachmentFormAction = async (formData: FormData) => {
-    "use server";
-
-    const result = await uploadDocumentAttachmentAction(formData);
-    if (!result.ok) {
-      redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
-    }
-  };
-  const downloadAttachmentFormAction = async (formData: FormData) => {
-    "use server";
-
-    const result = await createAttachmentDownloadUrlAction(formData);
-    if (!result.ok) {
-      redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
-    }
-    redirect(result.url);
   };
 
   return (
@@ -106,31 +86,11 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
         </dl>
         <article className="document-body">{document.body}</article>
         <ApprovalPanel document={document} error={params?.error} />
-        <section className="attachment-placeholder" aria-labelledby="attachment-title">
-          <strong id="attachment-title">附件</strong>
-          <p className="intro">支持 PDF、Word、Excel、PNG、JPG、TXT，单个文件不超过 100MB。</p>
-          {params?.error ? <p className="form-error">{params.error}</p> : null}
-          <form className="attachment-form" action={uploadAttachmentFormAction}>
-            <input type="hidden" name="documentId" value={document.id} />
-            <label>
-              上传附件
-              <input name="file" type="file" required />
-            </label>
-            <button type="submit">上传</button>
-          </form>
-          <ul className="attachment-list">
-            {document.attachments.map((attachment) => (
-              <li key={attachment.id}>
-                <span>{attachment.fileName}</span>
-                <form action={downloadAttachmentFormAction}>
-                  <input type="hidden" name="attachmentId" value={attachment.id} />
-                  <button type="submit">下载附件</button>
-                </form>
-              </li>
-            ))}
-          </ul>
-          {document.attachments.length === 0 ? <p>暂无附件。</p> : null}
-        </section>
+        <AttachmentManager
+          documentId={document.id}
+          initialAttachments={document.attachments}
+          initialError={params?.error}
+        />
         <section className="history-list" aria-labelledby="history-title">
           <h2 id="history-title">审批记录</h2>
           {document.history.map((record) => (

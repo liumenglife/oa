@@ -2,7 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createAttachmentDownloadUrl, uploadDocumentAttachment, type AttachmentDownloadResult, type AttachmentMutationResult } from "@/lib/attachment-persistence";
+import {
+  createAttachmentDownloadUrl,
+  deleteDocumentAttachment,
+  uploadDocumentAttachment,
+  type AttachmentDeleteResult,
+  type AttachmentDownloadResult,
+  type AttachmentMutationResult,
+} from "@/lib/attachment-persistence";
 import { approveDocumentTask, rejectDocumentTask } from "@/lib/approval-persistence";
 import { getCurrentSession } from "@/lib/auth";
 import { markNotificationRead } from "@/lib/notifications";
@@ -117,6 +124,16 @@ export async function uploadDocumentAttachmentAction(formData: FormData): Promis
 export async function createAttachmentDownloadUrlAction(formData: FormData): Promise<AttachmentDownloadResult> {
   const profileId = await requireProfileId();
   return createAttachmentDownloadUrl(await createSupabaseServerClient(), profileId, formValue(formData, "attachmentId"));
+}
+
+export async function deleteDocumentAttachmentAction(formData: FormData): Promise<AttachmentDeleteResult> {
+  const profileId = await requireProfileId();
+  const result = await deleteDocumentAttachment(await createSupabaseServerClient(), profileId, formValue(formData, "attachmentId"));
+
+  if (result.ok) {
+    revalidatePath(`/documents/${result.documentId}`);
+  }
+  return result;
 }
 
 export async function markNotificationReadAction(formData: FormData): Promise<void> {
