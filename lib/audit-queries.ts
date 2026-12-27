@@ -60,6 +60,13 @@ export const auditActionMeta: Record<
   "admin.role_created": { label: "新建业务角色线", category: "admin" },
   "admin.role_permissions_updated": { label: "更新角色权限矩阵", category: "admin" },
   "admin.workflow_toggled": { label: "启停流程模板", category: "admin" },
+  "seal.created": { label: "生成电子印章", category: "admin" },
+  "seal.batch_generated": { label: "批量生成部门印章", category: "admin" },
+  "seal.updated": { label: "更新印章配置", category: "admin" },
+  "seal.toggled": { label: "启停电子印章", category: "admin" },
+  "seal.deleted": { label: "删除未使用印章", category: "admin" },
+  "seal.applied": { label: "公文加盖印章", category: "document" },
+  "seal.revoked": { label: "撤销公文用印", category: "document" },
 };
 
 export type AuditLogItem = {

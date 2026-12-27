@@ -4,6 +4,7 @@ import {
   type PublishCategory,
   type PublishScopeType,
 } from "@/lib/bpm/free-flow";
+import { normalizeSealSnapshot, type SealSnapshot } from "@/lib/seals";
 
 export type PublishedArticleStatus = "published" | "unpublished";
 
@@ -26,6 +27,10 @@ export type PublishedArticleSummary = {
   signOrgName: string;
   issueDate: string;
   printOrgName: string;
+  sealId?: string | null;
+  sealSnapshot?: SealSnapshot | null;
+  sealedAt?: string;
+  sealedByName?: string;
   viewCount: number;
   publishedAt: string;
 };
@@ -63,6 +68,10 @@ type ArticleRow = {
   sign_org_name?: string | null;
   issue_date?: string | null;
   print_org_name?: string | null;
+  seal_id?: string | null;
+  seal_snapshot?: unknown;
+  sealed_at?: string | null;
+  sealed_by_name?: string | null;
   view_count: number | null;
   published_at: string;
 };
@@ -88,7 +97,7 @@ export type PortalClient = {
 };
 
 const ARTICLE_SUMMARY_COLUMNS =
-  "id,document_id,title,doc_number,category,summary,cover_image_url,scope_type,scope_department_ids,is_pinned,status,published_by_name,source_department_name,header_org_name,recipient_org,sign_org_name,issue_date,print_org_name,view_count,published_at";
+  "id,document_id,title,doc_number,category,summary,cover_image_url,scope_type,scope_department_ids,is_pinned,status,published_by_name,source_department_name,header_org_name,recipient_org,sign_org_name,issue_date,print_org_name,seal_id,seal_snapshot,sealed_at,sealed_by_name,view_count,published_at";
 
 function query(client: PortalClient, table: string): QueryLike {
   return client.from(table) as QueryLike;
@@ -180,6 +189,10 @@ function mapSummary(row: ArticleRow): PublishedArticleSummary {
     signOrgName,
     issueDate,
     printOrgName,
+    sealId: row.seal_id ?? null,
+    sealSnapshot: normalizeSealSnapshot(row.seal_snapshot),
+    sealedAt: formatDate(row.sealed_at),
+    sealedByName: row.sealed_by_name?.trim() ?? "",
     viewCount: typeof row.view_count === "number" ? row.view_count : 0,
     publishedAt,
   };

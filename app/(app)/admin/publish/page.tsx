@@ -12,6 +12,7 @@ import {
   resolveRedHeaderDefaults,
 } from "@/lib/portal";
 import { unpublishArticleAction } from "@/lib/portal-actions";
+import { canSubjectUseSeal, listOrgSeals } from "@/lib/seals";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadOrgDirectory } from "@/lib/workflow-templates";
 
@@ -30,13 +31,17 @@ export default async function AdminPublishPage({ searchParams }: AdminPublishPag
 
   const supabase = await createSupabaseServerClient();
   const editArticleId = params?.edit?.trim() || "";
-  const [articles, directory, editingArticle] = await Promise.all([
+  const [articles, directory, editingArticle, allActiveSeals] = await Promise.all([
     listPublishedArticles(supabase, { includeUnpublished: true }),
     loadOrgDirectory(supabase),
     editArticleId
       ? getPublishedArticleDetail(supabase, editArticleId).catch(() => null)
       : Promise.resolve(null),
+    listOrgSeals(supabase, { onlyActive: true }).catch(() => []),
   ]);
+  const availableSeals = allActiveSeals.filter((seal) =>
+    canSubjectUseSeal(seal, session.user!),
+  );
 
   const flatOrgNodes = flattenOrgTree(buildOrgTree(directory.departments));
   const orgNameMap = new Map(flatOrgNodes.map((o) => [o.id, o.name]));
@@ -85,6 +90,7 @@ export default async function AdminPublishPage({ searchParams }: AdminPublishPag
         key={editingArticle?.id ?? "new-publish"}
         orgOptions={flatOrgNodes.map((o) => ({ id: o.id, pathLabel: o.pathLabel }))}
         redHeaderDefaults={redHeaderDefaults}
+        availableSeals={availableSeals}
         editingArticle={editingArticle}
       />
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PrintArticleButton } from "@/components/print-article-button";
 import { RichTextViewer } from "@/components/rich-text-viewer";
+import { SealStampSvg } from "@/components/seal-stamp-svg";
 import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
 import { requireAuthenticatedRole } from "@/lib/document-access";
@@ -144,6 +145,9 @@ export default async function PortalArticlePage({
                 </span>
               </div>
               <div className="official-paper-screen-stats">
+                {article.sealSnapshot ? (
+                  <span>已盖章：{article.sealSnapshot.name}</span>
+                ) : null}
                 <span>发布核准：{article.publishedByName}</span>
                 <span>发布时间：{article.publishedAt}</span>
                 <span>已阅读：{article.viewCount} 人</span>
@@ -207,9 +211,14 @@ export default async function PortalArticlePage({
                 </section>
               ) : null}
 
-              {/* 8. 落款：成文日期居右空四字，发文机关署名以成文日期为准居中编排 */}
+              {/* 8. 落款：成文日期居右空四字，发文机关署名以成文日期为准居中编排（如有印章则骑年盖月叠印） */}
               <div className="official-signature-wrap">
                 <div className="official-signature-inner">
+                  {article.sealSnapshot ? (
+                    <div className="official-seal-overlay">
+                      <SealStampSvg seal={article.sealSnapshot} size={156} />
+                    </div>
+                  ) : null}
                   <div className="official-sign-org">{article.signOrgName}</div>
                   <div className="official-sign-date">{article.issueDate}</div>
                 </div>
@@ -263,6 +272,21 @@ export default async function PortalArticlePage({
             <div className="portal-reader-body">
               <RichTextViewer content={article.body} />
             </div>
+
+            {article.sealSnapshot ? (
+              <div className="portal-reader-seal-row">
+                <div className="portal-reader-seal-stamp">
+                  <SealStampSvg seal={article.sealSnapshot} size={132} />
+                </div>
+                <div className="portal-reader-seal-caption">
+                  <strong>{article.sealSnapshot.name}</strong>
+                  <small className="tabular-nums">
+                    {article.sealedByName ? `用印人：${article.sealedByName}` : ""}
+                    {article.sealedAt ? ` · 用印时间：${article.sealedAt}` : ""}
+                  </small>
+                </div>
+              </div>
+            ) : null}
 
             {article.attachments.length > 0 ? (
               <section className="portal-reader-attachments" aria-labelledby="portal-att-title">

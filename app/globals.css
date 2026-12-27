@@ -4187,3 +4187,337 @@ textarea {
   opacity: 0.45;
   pointer-events: none;
 }
+
+/* ==========================================================================
+   印章管理中心、公文用印存证与红头文件「骑年盖月」电子印章样式
+   ========================================================================== */
+
+.seal-manager-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.seal-batch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 0.75rem;
+}
+
+.seal-batch-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.seal-batch-card.is-selected {
+  border-color: #d91c1c;
+  background: #fffafa;
+}
+
+.seal-batch-preview {
+  flex: 0 0 auto;
+}
+
+.seal-batch-meta {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.seal-batch-meta strong {
+  font-size: 0.86rem;
+  color: #18181b;
+  word-break: break-word;
+}
+
+.seal-batch-meta small {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.seal-designer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(240px, 0.85fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .seal-designer-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.seal-designer-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.seal-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+@media (max-width: 640px) {
+  .seal-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.seal-color-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.seal-color-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.62rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: #18181b;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.seal-color-chip.is-active {
+  border-color: #d91c1c;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.seal-color-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.seal-auth-fieldset {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.seal-auth-fieldset legend {
+  padding: 0 0.35rem;
+  font-size: 0.8rem;
+  color: var(--secondary);
+}
+
+.seal-live-preview-stage {
+  display: grid;
+  justify-items: center;
+  gap: 0.7rem;
+  padding: 1.1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 10px);
+  background: #fafaf9;
+}
+
+.seal-preview-caption {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--secondary);
+}
+
+.seal-preview-paper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 204px;
+  height: 204px;
+  border: 1px dashed #d4d4d8;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+
+.seal-preview-meta {
+  font-size: 0.76rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.seal-library-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.seal-library-filters input,
+.seal-library-filters select {
+  padding: 0.36rem 0.62rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: #18181b;
+  font-size: 0.83rem;
+}
+
+.seal-library-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 0.9rem;
+}
+
+.seal-card {
+  display: flex;
+  gap: 0.95rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  align-items: center;
+}
+
+.seal-card.is-disabled {
+  opacity: 0.65;
+  background: #fafafa;
+}
+
+.seal-card-stamp {
+  flex: 0 0 auto;
+}
+
+.seal-card-body {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.seal-card-body small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.doc-seal-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.doc-seal-usage-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fffdfd;
+}
+
+.doc-seal-stamp-wrap {
+  flex: 0 0 auto;
+}
+
+.doc-seal-usage-meta {
+  display: grid;
+  gap: 0.28rem;
+  min-width: 0;
+}
+
+.doc-seal-usage-meta small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.doc-seal-apply-form {
+  margin-top: 0.75rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--line);
+}
+
+.doc-seal-apply-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.doc-seal-apply-fields {
+  display: grid;
+  gap: 0.7rem;
+  flex: 1 1 320px;
+}
+
+.doc-seal-mini-preview {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px dashed #d4d4d8;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+}
+
+.doc-seal-mini-preview small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* 红头文件落款「骑年盖月」叠加定位（编辑态所见即所得 + 正式阅读 + 打印 PDF 共用） */
+.official-signature-inner {
+  position: relative;
+}
+
+.official-seal-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -52%) rotate(-6deg);
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.88;
+  mix-blend-mode: multiply;
+}
+
+.portal-reader-seal-row {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+
+.portal-reader-seal-stamp {
+  transform: rotate(-5deg);
+  opacity: 0.9;
+  mix-blend-mode: multiply;
+}
+
+.portal-reader-seal-caption {
+  display: grid;
+  gap: 0.2rem;
+  text-align: right;
+}
+
+.portal-reader-seal-caption small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+@media print {
+  .official-seal-overlay,
+  .portal-reader-seal-stamp {
+    mix-blend-mode: normal;
+    opacity: 0.88;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

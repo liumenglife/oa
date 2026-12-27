@@ -502,4 +502,20 @@ describe("supabase migrations", () => {
     expect(sql).toContain("audit viewers read all audit logs");
     expect(sql).toContain("audit_logs_created_at_idx");
   });
+
+  it("ships org_seals, seal_usages, RBAC permissions and seal RPCs in 0025 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260527_0025_seal_management.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("'admin:manage_seals'");
+    expect(sql).toContain("'seal:apply'");
+    expect(sql).toContain("create table if not exists public.org_seals");
+    expect(sql).toContain("create table if not exists public.seal_usages");
+    expect(sql).toContain("add column if not exists seal_snapshot jsonb");
+    expect(sql).toContain("create or replace function public.apply_seal_to_document");
+    expect(sql).toContain("create or replace function public.apply_seal_to_article");
+    expect(sql).toContain("create or replace function public.revoke_seal_usage");
+  });
 });
