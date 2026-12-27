@@ -216,12 +216,20 @@ export function AdminOrgTree({ departments, positions, profiles, roles, selected
                   </div>
                   <p className="intro">完整路径：{activeNode.pathLabel}</p>
                 </div>
-                <form action={actions.deleteDepartment}>
-                  <input type="hidden" name="departmentId" value={activeNode.id} />
-                  <button type="submit" className="inline-action-btn danger-btn">
-                    删除此组织
-                  </button>
-                </form>
+                <div className="org-delete-guard">
+                  {activeNode.children.length > 0 || activeMembers.length > 0 ? (
+                    <small className="item-note">
+                      当前含 {activeNode.children.length} 个下级组织、{activeMembers.length} 名在编成员，需清空后才可删除
+                    </small>
+                  ) : (
+                    <form action={actions.deleteDepartment}>
+                      <input type="hidden" name="departmentId" value={activeNode.id} />
+                      <button type="submit" className="inline-action-btn danger-btn">
+                        删除此组织
+                      </button>
+                    </form>
+                  )}
+                </div>
               </div>
 
               <form key={activeNode.id} action={actions.updateDepartment} className="org-edit-grid">

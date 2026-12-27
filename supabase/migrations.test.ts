@@ -409,4 +409,17 @@ describe("supabase migrations", () => {
     expect(sql).toContain("task_status = 'returned'");
     expect(sql).toContain("只能退回至此前已完成的历史审批节点或起草节点");
   });
+
+  it("ships manual CC, CC read marking and strict 12-hour remind cooldown RPCs in 0019 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260521_0019_cc_and_remind_rpcs.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("add_document_cc_recipients");
+    expect(sql).toContain("mark_document_cc_read");
+    expect(sql).toContain("remind_document_approvers");
+    expect(sql).toContain("interval '12 hours'");
+    expect(sql).toContain("同一待办 12 小时内仅允许催办 1 次");
+  });
 });

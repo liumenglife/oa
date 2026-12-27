@@ -53,10 +53,22 @@ export type WorkflowTrajectoryNode = {
   tasks: WorkflowTrajectoryTaskItem[];
 };
 
+export type DocumentCcItem = {
+  id: string;
+  recipientId: string;
+  recipientName: string;
+  source: "workflow" | "manual";
+  read: boolean;
+  createdAt: string;
+};
+
 export type DocumentDetail = DocumentListItem & {
   creatorId?: string;
   currentTaskId: string | null;
   canApprove: boolean;
+  canAddCc?: boolean;
+  canRemind?: boolean;
+  isUnreadCc?: boolean;
   attachments: DocumentAttachmentItem[];
   templateKey?: string;
   templateName?: string;
@@ -65,6 +77,7 @@ export type DocumentDetail = DocumentListItem & {
   workflowGraph?: BpmWorkflowGraph;
   workflowNodes?: WorkflowTrajectoryNode[];
   returnableNodes?: ReturnableWorkflowNode[];
+  ccRecipients?: DocumentCcItem[];
   history: {
     id: string;
     actor: string;
@@ -144,6 +157,9 @@ type DocumentCcRecipientRow = {
   id: string;
   node_run_id: string | null;
   recipient_id: string;
+  source?: "workflow" | "manual" | null;
+  read_at?: string | null;
+  created_at?: string | null;
   profiles?: { name?: string } | { name?: string }[] | null;
 };
 
@@ -377,6 +393,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
 
   let workflowNodes: WorkflowTrajectoryNode[] | undefined;
   let returnableNodes: ReturnableWorkflowNode[] | undefined;
+  let ccRecipients: DocumentCcItem[] | undefined;
   let instanceHasHandledTask = false;
 
   if (docRow.active_instance_id) {
@@ -393,7 +410,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
       ),
       readRows<DocumentCcRecipientRow>(
         query(client.from("document_cc_recipients"))
-          .select("id,node_run_id,recipient_id,profiles!document_cc_recipients_recipient_id_fkey(name)")
+          .select("id,node_run_id,recipient_id,source,read_at,created_at,profiles!document_cc_recipients_recipient_id_fkey(name)")
           .eq("document_id", documentId)
           .order("created_at", { ascending: true }),
       ),
@@ -437,7 +454,16 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
     }
 
     const ccNamesByRunId = new Map<string, string[]>();
+    const ccList: DocumentCcItem[] = [];
     for (const cc of ccRows) {
+      ccList.push({
+        id: cc.id,
+        recipientId: cc.recipient_id,
+        recipientName: profileName(cc),
+        source: cc.source === "manual" ? "manual" : "workflow",
+        read: Boolean(cc.read_at),
+        createdAt: formatDate(cc.created_at ?? null),
+      });
       if (!cc.node_run_id || !instanceRunIds.has(cc.node_run_id)) {
         continue;
       }
@@ -445,6 +471,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
       list.push(profileName(cc));
       ccNamesByRunId.set(cc.node_run_id, list);
     }
+    ccRecipients = ccList;
 
     workflowNodes = nodeRuns.map((nr) => ({
       id: nr.id,
@@ -492,10 +519,30 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
       !instanceHasHandledTask
     : baseItem.canWithdraw;
 
+  const isInReview =
+    docRow.status === "in_department_review" ||
+    docRow.status === "in_final_review" ||
+    docRow.status === "in_review";
+  const isParticipant =
+    docRow.creator_id === profileId ||
+    tasks.some(
+      (task) =>
+        task.assignee_id === profileId &&
+        ["pending", "approved", "rejected", "returned", "transferred"].includes(task.task_status),
+    );
+  const canAddCc = docRow.status !== "draft" && docRow.status !== "withdrawn" && isParticipant;
+  const canRemind = isInReview && docRow.creator_id === profileId;
+  const isUnreadCc = Boolean(
+    ccRecipients?.some((cc) => cc.recipientId === profileId && !cc.read),
+  );
+
   return {
     ...baseItem,
     creatorId: docRow.creator_id,
     canWithdraw,
+    canAddCc,
+    canRemind,
+    isUnreadCc,
     currentTaskId,
     canApprove: Boolean(myPendingTask) && docRow.status !== "draft" && docRow.status !== "withdrawn",
     attachments: attachments.map((attachment) => ({
@@ -513,6 +560,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
     ...(workflowGraph ? { workflowGraph } : {}),
     ...(workflowNodes ? { workflowNodes } : {}),
     ...(returnableNodes && returnableNodes.length > 0 ? { returnableNodes } : {}),
+    ...(ccRecipients ? { ccRecipients } : {}),
     history: tasks.map((task) => ({
       id: task.id,
       actor: profileName(task),

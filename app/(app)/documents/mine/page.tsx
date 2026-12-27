@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { RemindButton } from "@/components/remind-button";
 import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
 import { documentStatusLabels } from "@/lib/approval";
@@ -79,6 +80,9 @@ export default async function MyDocumentsPage({ searchParams }: MyDocumentsPageP
               <small>发起人：{item.creatorName} · 更新时间：{item.updatedAt}</small>
               <div className="form-actions">
                 <Link className="text-action" href={`/documents/${item.id}`}>查看详情</Link>
+                {item.status === "in_department_review" || item.status === "in_final_review" || item.status === "in_review" ? (
+                  <RemindButton documentId={item.id} compact />
+                ) : null}
                 {item.canWithdraw ? (
                   <form action={withdrawDocumentFormAction}>
                     <input type="hidden" name="documentId" value={item.id} />
