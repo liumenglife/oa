@@ -69,7 +69,9 @@ export default async function MyDocumentsPage({ searchParams }: MyDocumentsPageP
                 </Link>
               </strong>
               <div className="item-meta-row">
-                <span className="badge badge-neutral">{item.currentStep}</span>
+                {item.currentStep !== documentStatusLabels[item.status] ? (
+                  <span className="badge badge-neutral">{item.currentStep}</span>
+                ) : null}
                 <span className={item.status === "approved" ? "badge badge-success" : "badge badge-accent"}>
                   {documentStatusLabels[item.status]}
                 </span>

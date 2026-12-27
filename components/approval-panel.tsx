@@ -18,6 +18,7 @@ export function ApprovalPanel({ document, error }: ApprovalPanelProps) {
     if (!result.ok) {
       redirect(`/documents/${document.id}?error=${encodeURIComponent(result.error)}`);
     }
+    redirect(`/documents/${document.id}`);
   };
   const rejectTask = async (formData: FormData) => {
     "use server";
@@ -26,6 +27,7 @@ export function ApprovalPanel({ document, error }: ApprovalPanelProps) {
     if (!result.ok) {
       redirect(`/documents/${document.id}?error=${encodeURIComponent(result.error)}`);
     }
+    redirect(`/documents/${document.id}`);
   };
 
   return (

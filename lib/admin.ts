@@ -170,19 +170,42 @@ export async function getAdminDashboardData(client: AdminSupabaseClient): Promis
   };
 }
 
-export async function addDepartment(client: AdminSupabaseClient, input: { name: string; parentId?: string | null }): Promise<AdminMutationResult> {
+export async function addDepartment(
+  client: AdminSupabaseClient,
+  input: { name: string; parentId?: string | null; managerId?: string | null },
+): Promise<AdminMutationResult> {
   const name = input.name.trim();
   if (!name) {
     return { ok: false, error: "部门名称不能为空" };
   }
 
-  const payload = input.parentId ? { name, parent_id: input.parentId } : { name };
+  const payload: Record<string, unknown> = { name };
+  if (input.parentId) {
+    payload.parent_id = input.parentId;
+  }
+  if (input.managerId) {
+    payload.manager_id = input.managerId;
+  }
   const { data, error } = await adminQuery(client.from("departments")).insert(payload).select("id").single();
   if (error) {
     return { ok: false, error: errorMessage(error) };
   }
 
   return { ok: true, departmentId: typeof data === "object" && data && "id" in data && typeof data.id === "string" ? data.id : undefined };
+}
+
+export async function updateDepartmentManager(
+  client: AdminSupabaseClient,
+  input: { departmentId: string; managerId: string | null },
+): Promise<AdminMutationResult> {
+  if (!input.departmentId) {
+    return { ok: false, error: "部门不能为空" };
+  }
+
+  const { error } = (await adminQuery(client.from("departments"))
+    .update({ manager_id: input.managerId || null })
+    .eq("id", input.departmentId)) as { error: unknown };
+  return error ? { ok: false, error: errorMessage(error) } : { ok: true, departmentId: input.departmentId };
 }
 
 export async function createAdminManagedUser(

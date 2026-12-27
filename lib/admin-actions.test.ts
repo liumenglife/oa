@@ -22,6 +22,7 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/admin", () => ({
   addDepartment: vi.fn(),
   createAdminManagedUser: vi.fn(),
+  updateDepartmentManager: vi.fn(),
   updateUserAssignment: vi.fn(),
   validateUserAssignment: vi.fn(),
   updateProfileDepartment: vi.fn(),
@@ -31,15 +32,16 @@ vi.mock("@/lib/admin", () => ({
 
 import { revalidatePath } from "next/cache";
 import { getCurrentSession } from "@/lib/auth";
-import { addDepartment, createAdminManagedUser, updateProfileDepartment, updateProfileRole, updateRolePermissions, updateUserAssignment, validateUserAssignment } from "@/lib/admin";
+import { addDepartment, createAdminManagedUser, updateDepartmentManager, updateProfileDepartment, updateProfileRole, updateRolePermissions, updateUserAssignment, validateUserAssignment } from "@/lib/admin";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
-import { createDepartmentAction, createManagedUserAction, updateRolePermissionsAction, updateUserAssignmentAction } from "@/lib/admin-actions";
+import { createDepartmentAction, createManagedUserAction, updateDepartmentManagerAction, updateRolePermissionsAction, updateUserAssignmentAction } from "@/lib/admin-actions";
 
 const mockedSession = vi.mocked(getCurrentSession);
 const mockedCreateClient = vi.mocked(createSupabaseServerClient);
 const mockedCreateServiceRoleClient = vi.mocked(createSupabaseServiceRoleClient);
 const mockedAddDepartment = vi.mocked(addDepartment);
 const mockedCreateAdminManagedUser = vi.mocked(createAdminManagedUser);
+const mockedUpdateDepartmentManager = vi.mocked(updateDepartmentManager);
 const mockedUpdateUserAssignment = vi.mocked(updateUserAssignment);
 const mockedValidateUserAssignment = vi.mocked(validateUserAssignment);
 const mockedUpdateProfileDepartment = vi.mocked(updateProfileDepartment);
@@ -185,5 +187,13 @@ describe("admin actions", () => {
 
     await expect(updateRolePermissionsAction(formData({ roleId: "role-1", permissionIds: "perm-1" }))).resolves.toEqual({ ok: false, error: "权限更新失败" });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("updates department manager and revalidates admin organization page", async () => {
+    mockedUpdateDepartmentManager.mockResolvedValue({ ok: true, departmentId: "dept-1" });
+
+    await expect(updateDepartmentManagerAction(formData({ departmentId: "dept-1", managerId: "profile-2" }))).resolves.toEqual({ ok: true, departmentId: "dept-1" });
+    expect(mockedUpdateDepartmentManager).toHaveBeenCalledWith({}, { departmentId: "dept-1", managerId: "profile-2" });
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/organization");
   });
 });

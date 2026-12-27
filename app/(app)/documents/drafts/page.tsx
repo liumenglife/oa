@@ -69,7 +69,9 @@ export default async function DraftDocumentsPage({ searchParams }: DraftDocument
                 </Link>
               </strong>
               <div className="item-meta-row">
-                <span className="badge badge-neutral">{item.currentStep}</span>
+                {item.currentStep !== documentStatusLabels[item.status] ? (
+                  <span className="badge badge-neutral">{item.currentStep}</span>
+                ) : null}
                 <span className="badge badge-accent">{documentStatusLabels[item.status]}</span>
               </div>
               <small>发起人：{item.creatorName} · 更新时间：{item.updatedAt}</small>

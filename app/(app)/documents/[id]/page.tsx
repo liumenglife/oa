@@ -5,11 +5,14 @@ import { AttachmentManager } from "@/components/attachment-manager";
 import { Sidebar } from "@/components/sidebar";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
-import { submitDocumentDraftAction } from "@/lib/document-actions";
+import { saveDocumentDraftAction, submitDocumentDraftAction, withdrawSubmittedDocumentAction } from "@/lib/document-actions";
 import { requireAuthenticatedRole } from "@/lib/document-access";
 import { approvalDecisionLabel, documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
+import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
 import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+const urgencyOptions = Object.entries(urgencyLabels) as [DocumentUrgency, string][];
 
 type DocumentDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -40,6 +43,26 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
     redirect(`/documents/${id}`);
   };
 
+  const updateDraftFromDetailAction = async (formData: FormData) => {
+    "use server";
+
+    const result = await saveDocumentDraftAction(formData);
+    if (!result.ok) {
+      redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
+    }
+    redirect(`/documents/${id}?saved=updated`);
+  };
+
+  const withdrawFromDetailAction = async (formData: FormData) => {
+    "use server";
+
+    const result = await withdrawSubmittedDocumentAction(formData);
+    if (!result.ok) {
+      redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
+    }
+    redirect(`/documents/${id}`);
+  };
+
   return (
     <main className="app-shell">
       <Sidebar role={role} user={session.user} currentPath="/documents/mine" />
@@ -61,12 +84,28 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
                 <button type="submit" className="inline-action-btn">提交审批</button>
               </form>
             ) : null}
+            {document.canWithdraw ? (
+              <form action={withdrawFromDetailAction}>
+                <input type="hidden" name="documentId" value={document.id} />
+                <button type="submit" className="inline-action-btn danger-btn">撤回</button>
+              </form>
+            ) : null}
             <Link className="text-action" href="/documents/mine">返回列表</Link>
           </div>
         </header>
         {params?.saved === "1" ? (
           <p className="form-success" role="status">
-            草稿已保存。你可以继续在下方上传附件，或直接点击右上角「提交审批」。
+            草稿已保存。你可以继续修改内容、在下方上传附件，或直接点击右上角「提交审批」。
+          </p>
+        ) : null}
+        {params?.saved === "updated" ? (
+          <p className="form-success" role="status">
+            草稿内容已更新。你可以继续上传附件或点击右上角「提交审批」。
+          </p>
+        ) : null}
+        {params?.error && !document.canApprove ? (
+          <p className="form-error" role="alert">
+            操作失败：{params.error}
           </p>
         ) : null}
         <dl className="document-meta">
@@ -83,18 +122,47 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
             <dd>{document.currentStep}</dd>
           </div>
         </dl>
-        <article className="document-body">{document.body}</article>
+        {document.canSubmit ? (
+          <section className="list-panel" aria-labelledby="edit-draft-title">
+            <h2 id="edit-draft-title">编辑公文内容</h2>
+            <form className="document-form" action={updateDraftFromDetailAction}>
+              <input type="hidden" name="documentId" value={document.id} />
+              <label>
+                <span>公文标题</span>
+                <input name="title" defaultValue={document.title} required />
+              </label>
+              <label>
+                <span>公文正文</span>
+                <textarea name="body" defaultValue={document.body} rows={8} required />
+              </label>
+              <label>
+                <span>紧急程度</span>
+                <select name="urgency" defaultValue={document.urgency}>
+                  {urgencyOptions.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="form-actions">
+                <button type="submit">保存修改</button>
+              </div>
+            </form>
+          </section>
+        ) : (
+          <article className="document-body">{document.body}</article>
+        )}
         <ApprovalPanel document={document} error={params?.error} />
         <AttachmentManager
           documentId={document.id}
           initialAttachments={document.attachments}
-          initialError={params?.error}
           readOnly={!document.canSubmit}
         />
         <section className="history-list" aria-labelledby="history-title">
           <h2 id="history-title">审批记录</h2>
           {document.history.map((record) => (
-            <article key={`${record.actor}-${record.actedAt}`}>
+            <article key={record.id}>
               <strong>{record.actor}</strong>
               <span className={record.action === "rejected" ? "badge badge-danger" : record.action === "approved" ? "badge badge-success" : "badge badge-neutral"}>
                 {approvalDecisionLabel(record.action)}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import type { DocumentAttachmentItem } from "@/lib/document-queries";
 
 type AttachmentManagerProps = {
@@ -61,6 +61,17 @@ export function AttachmentManager({ documentId, initialAttachments, initialError
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>(initialError ?? "");
   const [successMessage, setSuccessMessage] = useState<string>("");
+
+  useEffect(() => {
+    setAttachments(initialAttachments);
+  }, [initialAttachments]);
+
+  useEffect(() => {
+    if (readOnly) {
+      setSuccessMessage("");
+      setErrorMessage("");
+    }
+  }, [readOnly]);
 
   const uploadFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList).filter((file) => file.size > 0);
@@ -196,12 +207,12 @@ export function AttachmentManager({ documentId, initialAttachments, initialError
         <span className="badge badge-neutral tabular-nums">{attachments.length} 个附件</span>
       </div>
 
-      {errorMessage ? (
+      {!readOnly && errorMessage ? (
         <p className="form-error" role="alert">
           {errorMessage}
         </p>
       ) : null}
-      {successMessage ? (
+      {!readOnly && successMessage ? (
         <p className="form-success" role="status">
           {successMessage}
         </p>
