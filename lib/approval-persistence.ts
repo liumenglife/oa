@@ -4,6 +4,7 @@ import {
   returnBpmTaskToNode,
   transferBpmTask,
 } from "@/lib/bpm/runtime";
+import { dispatchWorkflowTerminalWebhookIfNeeded } from "@/lib/integrations/webhooks";
 
 export type ApprovalMutationResult = { ok: true; documentId: string } | { ok: false; error: string };
 
@@ -61,6 +62,14 @@ export async function approveDocumentTask(
   const normalizedComment = comment?.trim() ?? "";
   const bpmResult = await approveBpmTask(client, actorProfileId, taskId, normalizedComment);
   if (!("fallbackLegacy" in bpmResult)) {
+    if (bpmResult.ok) {
+      await dispatchWorkflowTerminalWebhookIfNeeded(
+        bpmResult.documentId,
+        "approved",
+        actorProfileId,
+        normalizedComment,
+      );
+    }
     return bpmResult;
   }
 
@@ -72,7 +81,16 @@ export async function approveDocumentTask(
     args.comment = normalizedComment;
   }
 
-  return callApprovalRpc(client, "approve_document_task", args);
+  const legacyRes = await callApprovalRpc(client, "approve_document_task", args);
+  if (legacyRes.ok) {
+    await dispatchWorkflowTerminalWebhookIfNeeded(
+      legacyRes.documentId,
+      "approved",
+      actorProfileId,
+      normalizedComment,
+    );
+  }
+  return legacyRes;
 }
 
 export async function rejectDocumentTask(
@@ -91,14 +109,31 @@ export async function rejectDocumentTask(
 
   const bpmResult = await rejectBpmTaskToDraft(client, actorProfileId, taskId, normalizedComment);
   if (!("fallbackLegacy" in bpmResult)) {
+    if (bpmResult.ok) {
+      await dispatchWorkflowTerminalWebhookIfNeeded(
+        bpmResult.documentId,
+        "rejected",
+        actorProfileId,
+        normalizedComment,
+      );
+    }
     return bpmResult;
   }
 
-  return callApprovalRpc(client, "reject_document_task", {
+  const legacyRes = await callApprovalRpc(client, "reject_document_task", {
     actor_profile_id: actorProfileId,
     task_id: taskId,
     comment: normalizedComment,
   });
+  if (legacyRes.ok) {
+    await dispatchWorkflowTerminalWebhookIfNeeded(
+      legacyRes.documentId,
+      "rejected",
+      actorProfileId,
+      normalizedComment,
+    );
+  }
+  return legacyRes;
 }
 
 export async function transferDocumentTask(

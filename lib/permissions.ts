@@ -19,6 +19,7 @@ export type MenuKey =
   | "roles"
   | "workflows"
   | "publish"
+  | "integrations"
   | "notifications";
 
 export type MenuItem = {
@@ -42,6 +43,7 @@ export const menuItems: MenuItem[] = [
   { key: "roles", label: "角色权限", href: "/admin/roles", group: "admin" },
   { key: "workflows", label: "流程设计", href: "/admin/workflows", group: "admin" },
   { key: "publish", label: "信息发布", href: "/admin/publish", group: "admin" },
+  { key: "integrations", label: "开放接口", href: "/admin/integrations", group: "admin" },
 ];
 
 const menuAccess: Record<MenuKey, Role[]> = {
@@ -58,6 +60,7 @@ const menuAccess: Record<MenuKey, Role[]> = {
   roles: ["admin"],
   workflows: ["admin"],
   publish: ["admin"],
+  integrations: ["admin"],
 };
 
 export function canAccessMenu(role: Role, menu: MenuKey) {

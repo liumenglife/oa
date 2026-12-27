@@ -3795,3 +3795,168 @@ textarea {
     color: #000000 !important;
   }
 }
+
+/* ============================================================================
+ * 第 4 批：开放接口与外部系统集成管理后台（/admin/integrations）
+ * ============================================================================ */
+.integration-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.integration-secret-banner {
+  border: 1px solid #bbf7d0;
+  border-left: 4px solid var(--success);
+  border-radius: var(--radius-sm);
+  background: var(--success-soft);
+  padding: 1rem 1.15rem;
+  display: grid;
+  gap: 0.65rem;
+}
+
+.integration-secret-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.integration-secret-head strong {
+  color: var(--success);
+  font-size: 0.875rem;
+}
+
+.integration-secret-row,
+.integration-secret-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+}
+
+.integration-secret-row code,
+.integration-secret-inline code {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.25rem 0.55rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8rem;
+  color: var(--foreground);
+  word-break: break-all;
+}
+
+.integration-client-list {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.integration-client-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  padding: 0.9rem 1rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.integration-edit-details {
+  border-top: 1px solid var(--line);
+  padding-top: 0.65rem;
+}
+
+.integration-edit-details summary {
+  cursor: pointer;
+  font-size: 0.8125rem;
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.integration-table-wrap {
+  overflow-x: auto;
+}
+
+.integration-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.integration-table th,
+.integration-table td {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.integration-table th {
+  color: var(--secondary);
+  font-weight: 600;
+  background: var(--background);
+  white-space: nowrap;
+}
+
+.integration-table td:last-child,
+.integration-table th:last-child {
+  padding-right: 1rem;
+  white-space: nowrap;
+}
+
+.tabular-cell {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--secondary);
+  font-size: 0.78rem;
+}
+
+.muted-sub {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.76rem;
+  word-break: break-all;
+}
+
+.integration-err-note {
+  margin-top: 0.25rem;
+  color: var(--danger);
+  font-size: 0.76rem;
+}
+
+.integration-doc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 1080px) {
+  .integration-doc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.integration-doc-block {
+  display: grid;
+  gap: 0.45rem;
+  align-content: start;
+}
+
+.integration-doc-block h3 {
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.integration-code-box {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fafafa;
+  color: #18181b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+  line-height: 1.55;
+  overflow-x: auto;
+}
