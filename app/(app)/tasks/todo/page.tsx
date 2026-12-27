@@ -80,14 +80,11 @@ export default async function TodoTasksPage({ searchParams }: TodoTasksPageProps
               <small>发起人：{item.creatorName} · 提交时间：{item.handledAt}</small>
               <div className="approval-actions">
                 <Link className="text-action" href={`/documents/${item.documentId}`}>查看详情</Link>
-                <form action={approveTask}>
+                <form action={approveTask} className="approval-actions">
                   <input type="hidden" name="taskId" value={item.id} />
+                  <input name="comment" placeholder="填写审批意见（通过选填，驳回必填）" />
                   <button type="submit">通过</button>
-                </form>
-                <form action={rejectTask}>
-                  <input type="hidden" name="taskId" value={item.id} />
-                  <input name="comment" placeholder="填写驳回意见" required />
-                  <button type="submit" className="danger-btn">驳回</button>
+                  <button type="submit" formAction={rejectTask} className="danger-btn">驳回</button>
                 </form>
               </div>
             </li>
