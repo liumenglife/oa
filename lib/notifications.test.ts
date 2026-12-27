@@ -131,5 +131,12 @@ describe("notifications service", () => {
         body: "关于采购的请示 已退回至「部门主管审批」，需重新审批。",
       }),
     ).toBe("关于采购的请示");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "公文催办提醒",
+        body: "关于采购的请示 已被发起人催办，请尽快处理。",
+      }),
+    ).toBe("关于采购的请示");
   });
 });

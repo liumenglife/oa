@@ -11,6 +11,7 @@ export type MenuKey =
   | "todo"
   | "done"
   | "mine"
+  | "cc"
   | "drafts"
   | "organization"
   | "users"
@@ -30,6 +31,7 @@ export const menuItems: MenuItem[] = [
   { key: "todo", label: "待办事项", href: "/tasks/todo", group: "core" },
   { key: "done", label: "已办事项", href: "/tasks/done", group: "core" },
   { key: "mine", label: "我发起的", href: "/documents/mine", group: "core" },
+  { key: "cc", label: "抄送我的", href: "/documents/cc", group: "core" },
   { key: "drafts", label: "草稿箱", href: "/documents/drafts", group: "core" },
   { key: "notifications", label: "消息通知", href: "/notifications", group: "core" },
   { key: "organization", label: "组织架构", href: "/admin/organization", group: "admin" },
@@ -43,6 +45,7 @@ const menuAccess: Record<MenuKey, Role[]> = {
   todo: ["employee", "manager", "admin"],
   done: ["employee", "manager", "admin"],
   mine: ["employee", "manager", "admin"],
+  cc: ["employee", "manager", "admin"],
   drafts: ["employee", "manager", "admin"],
   notifications: ["employee", "manager", "admin"],
   organization: ["admin"],

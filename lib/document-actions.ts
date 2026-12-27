@@ -16,6 +16,13 @@ import {
   returnDocumentTask,
   transferDocumentTask,
 } from "@/lib/approval-persistence";
+import {
+  addDocumentCcRecipients,
+  markDocumentCcRead,
+  remindDocumentApprovers,
+  type AddCcResult,
+  type RemindResult,
+} from "@/lib/cc-remind";
 import { getCurrentSession } from "@/lib/auth";
 import { markNotificationRead } from "@/lib/notifications";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument, type DocumentMutationResult } from "@/lib/document-persistence";
@@ -50,6 +57,7 @@ function revalidateDocumentViews(documentId?: string) {
   revalidatePath("/notifications");
   revalidatePath("/documents/drafts");
   revalidatePath("/documents/mine");
+  revalidatePath("/documents/cc");
   if (documentId) {
     revalidatePath(`/documents/${documentId}`);
   }
@@ -206,4 +214,51 @@ export async function markNotificationReadAction(formData: FormData): Promise<vo
   await markNotificationRead(await createSupabaseServerClient(), notificationId, profileId);
   revalidatePath("/notifications");
   revalidatePath("/workbench");
+}
+
+export async function addDocumentCcAction(formData: FormData): Promise<AddCcResult> {
+  const profileId = await requireProfileId();
+  const documentId = formValue(formData, "documentId");
+  const recipientIds = formData
+    .getAll("recipientIds")
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+  const result = await addDocumentCcRecipients(
+    await createSupabaseServerClient(),
+    profileId,
+    documentId,
+    recipientIds,
+  );
+
+  if (result.ok) {
+    revalidateDocumentViews(documentId);
+  }
+  return result;
+}
+
+export async function markDocumentCcReadAction(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  const profileId = await requireProfileId();
+  const documentId = formValue(formData, "documentId");
+  const result = await markDocumentCcRead(await createSupabaseServerClient(), profileId, documentId);
+
+  if (result.ok) {
+    revalidateDocumentViews(documentId);
+  }
+  return result;
+}
+
+export async function remindDocumentAction(formData: FormData): Promise<RemindResult> {
+  const profileId = await requireProfileId();
+  const documentId = formValue(formData, "documentId");
+  const message = formValue(formData, "message");
+  const result = await remindDocumentApprovers(
+    await createSupabaseServerClient(),
+    profileId,
+    documentId,
+    message,
+  );
+
+  if (result.ok) {
+    revalidateDocumentViews(documentId);
+  }
+  return result;
 }

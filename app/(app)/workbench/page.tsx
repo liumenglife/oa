@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
 import { getCurrentSession } from "@/lib/auth";
+import { getCurrentUserCcSummary } from "@/lib/cc-remind";
 import { markNotificationReadAction } from "@/lib/document-actions";
 import { listTodoApprovalTasks } from "@/lib/document-queries";
 import { extractNotificationDocumentTitle, formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
@@ -37,9 +38,10 @@ export default async function WorkbenchPage() {
   }
 
   const supabase = await createSupabaseServerClient();
-  const [counts, todoTasks] = await Promise.all([
+  const [counts, todoTasks, ccSummary] = await Promise.all([
     getCurrentUserWorkbenchSummary(supabase, session.user.id),
     listTodoApprovalTasks(supabase, session.user.id),
+    getCurrentUserCcSummary(supabase, session.user.id).catch(() => ({ total: 0, unread: 0 })),
   ]);
   const activeTaskIds = new Set(todoTasks.map((task) => task.id));
   let notices: Awaited<ReturnType<typeof listCurrentUserNotifications>> = [];
@@ -80,7 +82,7 @@ export default async function WorkbenchPage() {
             </Link>
           </div>
         </header>
-        <div className="summary-grid four-up">
+        <div className="summary-grid five-up">
           {countLinks.map((card) => (
             <Link className="summary-card summary-link" href={card.href} key={card.key}>
               <span>{card.label}</span>
@@ -88,6 +90,11 @@ export default async function WorkbenchPage() {
               <p>查看当前账号可访问的真实业务记录</p>
             </Link>
           ))}
+          <Link className="summary-card summary-link" href="/documents/cc">
+            <span>抄送我的</span>
+            <strong>{ccSummary.total}</strong>
+            <p>{ccSummary.unread > 0 ? `其中 ${ccSummary.unread} 份未阅` : "全部抄送已阅"}</p>
+          </Link>
         </div>
         <section className="list-panel" aria-labelledby="notice-title">
           <h2 id="notice-title">站内通知</h2>

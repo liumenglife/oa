@@ -93,6 +93,7 @@ export function extractNotificationDocumentTitle(notification: Pick<Notification
     /\s*已由\s*.+\s*转办给您.*$/,
     /\s*已转办给.*$/,
     /\s*已退回至.*$/,
+    /\s*已被发起人催办.*$/,
     /\s*已通过.*$/,
     /\s*已被驳回.*$/,
     /\s*已被退回.*$/,

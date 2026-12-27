@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { ApprovalPanel } from "@/components/approval-panel";
 import { AttachmentManager } from "@/components/attachment-manager";
 import { BpmReadonlyGraph } from "@/components/bpm-readonly-graph";
+import { DocumentCcPanel } from "@/components/document-cc-panel";
+import { RemindButton } from "@/components/remind-button";
 import { Sidebar } from "@/components/sidebar";
 import { WorkflowTrajectory } from "@/components/workflow-trajectory";
 import { documentStatusLabels } from "@/lib/approval";
@@ -18,7 +20,7 @@ const urgencyOptions = Object.entries(urgencyLabels) as [DocumentUrgency, string
 
 type DocumentDetailPageProps = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ error?: string; saved?: string }>;
+  searchParams?: Promise<{ error?: string; saved?: string; ccNotice?: string; ccError?: string }>;
 };
 
 export default async function DocumentDetailPage({ params: routeParams, searchParams }: DocumentDetailPageProps) {
@@ -101,6 +103,9 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
                 <input type="hidden" name="documentId" value={document.id} />
                 <button type="submit" className="inline-action-btn">提交审批</button>
               </form>
+            ) : null}
+            {document.canRemind || (role === "admin" && (document.status === "in_department_review" || document.status === "in_final_review" || document.status === "in_review")) ? (
+              <RemindButton documentId={document.id} />
             ) : null}
             {document.canWithdraw ? (
               <form action={withdrawFromDetailAction}>
@@ -265,6 +270,13 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
           documentId={document.id}
           initialAttachments={document.attachments}
           readOnly={!document.canSubmit}
+        />
+        <DocumentCcPanel
+          document={document}
+          currentProfileId={profileId}
+          isAdmin={role === "admin"}
+          ccNotice={params?.ccNotice}
+          ccError={params?.ccError}
         />
         <BpmReadonlyGraph graph={document.workflowGraph} nodeRuns={document.workflowNodes} />
         <WorkflowTrajectory nodes={document.workflowNodes} />
