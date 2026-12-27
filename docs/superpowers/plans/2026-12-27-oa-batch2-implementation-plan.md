@@ -1,144 +1,185 @@
-# OA MVP 第 2 批：可配置流程引擎、后台管理增强与流程能力增强实施计划
+# OA MVP 第 2 批：企业级 BPM 流程底座、HR 组织寻人与可视化配置实施计划
 
-本方案依据 [OA MVP 设计规格](../specs/2026-05-03-oa-mvp-design.md) 及最新业务评审结论编写，将原第 2 批「流程能力增强」与原第 3 批核心能力「可视化多业务流程与表单配置」、以及「后台组织/用户/角色管理增强」整合为统一架构演进方案。
-
-> **核心升级目标**：彻底告别写死两级审批的单模板原型，升级为**模板驱动、可可视化配置任意多级审批流与自定义业务表单的企业级 OA 引擎**，并补齐转办/委派、退回任意历史节点、抄送、12 小时冷却催办与全生命周期流程轨迹。
+本方案参考主流企业 OA（蓝凌 EKP / LBPM 范式）架构重构第 2 批蓝图，确立 **「HR 组织体系 + BPM 流程引擎底座 + 可视化多业务流程配置 + 审批协同动作」** 的分层架构，替代第 1 批写死两级串行的原型实现。
 
 ---
 
-## 一、核心业务决策与约束（已对齐）
+## 一、架构理念纠正与核心设计原则
 
-1. **催办冷却时长**：同一待办任务 **12 小时内** 仅允许催办 1 次，由数据库 RPC 服务端强制校验，冷却期内返回剩余等待时间提示。
-2. **退回交互统一**：不再区分「驳回到起草」与「退回起草节点」两个重复概念；审批面板统一提供「退回节点」操作——首节点默认退回「起草节点」，后续节点可下拉选择退回至「起草节点」或此前任意已流转的历史审批节点。
-3. **可视化多业务流程配置**：管理员可在后台可视化创建、编辑、启停多种业务流程模板（如「通用 OA 公文」「采购申请审批」「请假/外出审批」等），自定义表单字段与任意多级审批节点链路，无需改代码。
-4. **后台管理补全**：补齐组织树编辑与删除、用户新建/编辑/启停/重置密码、自定义业务角色创建（如「财务审核」「总经理」）与流程模板管理。
-5. **增量兼容**：在不推倒重做第 1 批核心表与已有数据的前提下平滑升级，旧公文记录与现有测试保持完全兼容。
+1. **OA 是运行在 BPM 底座之上的业务应用**：
+   - 流程定义不再是“写死的 N 级数组”，而是基于 **有向图（Nodes + Edges）** 的 BPM 模型，原生支持：
+     - **节点类型**：发起节点（`start`）、人工审批节点（`approval`）、自动抄送节点（`cc`）、条件分支网关（`condition`）、并行分支/汇聚网关（`parallel_split` / `parallel_join`）、结束节点（`end`）。
+     - **节点内多人协同模式**：**串行（`serial` 排队审）**、**并行或签（`any` 抢着审，一人通过即过）**、**会审/会签（`all` 全员通过才过）**。
+2. **流程寻人必须与真实 HR 组织树和汇报线深度挂钩**：
+   - 组织部门具备明确层级 `org_level`（`0` 公司/集团 → `1` 一级部门/中心 → `2` 二级部门 → `3` 三级团队/小组）与部门负责人 `manager_id`。
+   - 员工个人具备独立的 **直属主管汇报线（`direct_manager_id`）** 与 **岗位/职衔（`job_title`）**。
+   - **动态寻人示例**：
+     - 节点配置「直属主管」→ 引擎沿员工 `direct_manager_id` 路由到张三；
+     - 节点配置「一级部门长」→ 引擎沿发起人所在部门的父级树向上回溯至 `org_level = 1` 的部门，自动路由到该一级部门总监李四；
+     - 节点配置「财务角色线 + 会审」→ 引擎解析出角色线下的全部在职财务人员，并按会审模式同时下发工作项。
+3. **运行态并发安全与实例快照隔离**：
+   - 提交审批时，流程实例固化当前版本的 `graph_snapshot`，管理员后续修改模板不影响在途与已归档单据。
+   - 会审、并行或签、并行分支均可能同时存在多个活跃待办工作项（Workitems），运行态以 `workflow_instances` → `workflow_node_runs` → `approval_tasks` 三层建模，而非依赖单值 `current_task_id`。
+4. **已对齐的业务规则**：
+   - **催办冷却**：同一待办工作项 **12 小时内** 仅允许催办 1 次（服务端强校验）。
+   - **退回统一**：「驳回到起草」即「退回起草节点」；后续节点可下拉退回至「起草节点」或此前任意已完成的历史审批节点。
 
 ---
 
-## 二、数据模型与引擎架构升级
+## 二、HR 组织体系与 BPM 数据模型
 
-### 1. 业务模板与实例快照隔离
-- **`document_templates`（复用并规范化 JSON 结构）**：
-  - `fields jsonb`：自定义业务表单字段定义数组，每项包含：
-    ```json
+### 1. HR 组织与人员增强
+- **`departments` 增量列**：
+  - `org_level integer not null default 1`：`0` 公司/集团、`1` 一级部门、`2` 二级部门、`3` 三级部门/小组（支持按父级自动推算并允许管理员调整）。
+- **`profiles` 增量列**：
+  - `direct_manager_id uuid references public.profiles(id) on delete set null`：员工在 HR 汇报线中的直属主管（独立于部门负责人）。
+  - `job_title text not null default ''`：岗位/职衔（如「前端工程师」「研发总监」「财务经理」）。
+- **受控通讯录 RPC：`list_selectable_profiles()`**：
+  - 面向已登录用户返回启用状态（`status = 'active'`）人员的最小展示字段：`id`、`name`、`job_title`、`department_id`、`department_name`、`org_level`、`role_keys`、`role_names`。
+
+### 2. BPM 流程定义层（`document_templates` 升级）
+在保留 `document_templates` 兼容第 1 批的前提下增量扩展：
+- `version integer not null default 1`：模板发布版本号。
+- `fields jsonb`：自定义业务表单字段定义（`text`、`textarea`、`number`、`date`、`select`，含标签、必填、选项与排序）。
+- `workflow_graph jsonb`：BPM 流程图定义，结构如下：
+
+```json
+{
+  "nodes": [
+    { "id": "start", "type": "start", "name": "发起申请" },
     {
-      "key": "estimated_amount",
-      "label": "预估金额（元）",
-      "type": "number",
-      "required": true,
-      "placeholder": "请输入预算金额",
-      "options": []
-    }
-    ```
-    支持类型：`text`（单行文本）、`textarea`（多行文本）、`number`（数字）、`date`（日期）、`select`（下拉单选）。
-  - `approval_steps jsonb`：可视化审批链路节点数组，每项包含：
-    ```json
-    {
-      "key": "finance_audit",
-      "name": "财务审核",
-      "assigneeType": "role",
-      "roleKey": "finance",
-      "userId": null,
+      "id": "node_direct_mgr",
+      "type": "approval",
+      "name": "直属主管审批",
+      "approvalMode": "serial",
+      "emptyAssigneeStrategy": "skip",
+      "assigneeRule": { "type": "direct_manager", "fallbackToDeptManager": true },
       "allowTransfer": true,
       "allowReturn": true
-    }
-    ```
-    支持 4 种企业真实审批人解析策略：
-    - `department_manager`：发起人所属部门主管
-    - `parent_department_manager`：发起人上级部门主管
-    - `role`：指定角色（如「财务审核」「行政/管理员」「总经理」）
-    - `user`：指定具体启用用户
-- **`documents` 增量列与状态扩展**：
-  - `form_data jsonb not null default '{}'::jsonb`：保存当前单据填写的自定义业务表单字段值。
-  - `workflow_snapshot jsonb`：提交审批瞬间**固化当前模板的 `approval_steps` 快照**，确保管理员后续修改流程配置时，正在流转中与已归档的旧单据不受影响。
-  - `status` 约束兼容扩展：保留 `draft`、`in_department_review`、`in_final_review`、`approved`、`withdrawn`、`rejected`，新增通用多级流转状态 **`in_review`（审批中）**（两级默认模板兼容既有状态，自定义多级流程统一按 `step_index` 与 `workflow_snapshot` 推进）。
+    },
+    {
+      "id": "node_cond_amount",
+      "type": "condition",
+      "name": "采购金额判断"
+    },
+    {
+      "id": "node_level1_mgr",
+      "type": "approval",
+      "name": "一级部门长审批",
+      "approvalMode": "serial",
+      "assigneeRule": { "type": "department_manager_by_level", "orgLevel": 1 },
+      "allowTransfer": true,
+      "allowReturn": true
+    },
+    {
+      "id": "node_parallel_split",
+      "type": "parallel_split",
+      "name": "财务法务并行审核"
+    },
+    {
+      "id": "node_finance",
+      "type": "approval",
+      "name": "财务会审",
+      "approvalMode": "all",
+      "assigneeRule": { "type": "role_line", "roleKey": "finance" },
+      "allowTransfer": true,
+      "allowReturn": true
+    },
+    {
+      "id": "node_legal",
+      "type": "approval",
+      "name": "法务审批",
+      "approvalMode": "any",
+      "assigneeRule": { "type": "role_line", "roleKey": "legal" },
+      "allowTransfer": true,
+      "allowReturn": true
+    },
+    {
+      "id": "node_parallel_join",
+      "type": "parallel_join",
+      "name": "并行汇合"
+    },
+    {
+      "id": "node_cc_admin",
+      "type": "cc",
+      "name": "抄送行政备案",
+      "assigneeRule": { "type": "role_line", "roleKey": "admin" }
+    },
+    { "id": "end", "type": "end", "name": "流程结束" }
+  ],
+  "edges": [
+    { "id": "e1", "source": "start", "target": "node_direct_mgr" },
+    { "id": "e2", "source": "node_direct_mgr", "target": "node_cond_amount" },
+    {
+      "id": "e3",
+      "source": "node_cond_amount",
+      "target": "node_level1_mgr",
+      "label": "金额 > 10000 元",
+      "condition": { "field": "estimated_amount", "operator": "gt", "value": 10000 }
+    },
+    {
+      "id": "e4",
+      "source": "node_cond_amount",
+      "target": "node_cc_admin",
+      "label": "默认分支（≤ 10000 元）",
+      "isDefault": true
+    },
+    { "id": "e5", "source": "node_level1_mgr", "target": "node_parallel_split" },
+    { "id": "e6", "source": "node_parallel_split", "target": "node_finance" },
+    { "id": "e7", "source": "node_parallel_split", "target": "node_legal" },
+    { "id": "e8", "source": "node_finance", "target": "node_parallel_join" },
+    { "id": "e9", "source": "node_legal", "target": "node_parallel_join" },
+    { "id": "e10", "source": "node_parallel_join", "target": "node_cc_admin" },
+    { "id": "e11", "source": "node_cc_admin", "target": "end" }
+  ]
+}
+```
 
-### 2. `approval_tasks` 增量字段与状态扩展
-- `task_status` 扩展：新增 **`transferred`（已转办）**、**`returned`（已退回）**。
-- `decision` 扩展：新增 **`transferred`**、**`returned`**。
-- 新增列：
-  - `step_index integer not null default 0`：当前节点在 `workflow_snapshot` 中的顺序索引（0 起）。
-  - `step_name text`：节点展示中文名称（如「部门主管审批」「财务审核」「总经理终审」）。
-  - `delegated_from_id uuid references public.profiles(id) on delete set null`：转办来源处理人。
-  - `target_step_key text`：退回操作的目标节点标识（`draft` 或前置历史节点 `step_key`）。
+### 3. 7 种 HR 组织动态寻人规则（`assigneeRule`）
+| 策略类型 | 含义 | 动态解析逻辑 |
+| --- | --- | --- |
+| `direct_manager` | 发起人直属主管 | 取 `profiles.direct_manager_id`（可配置为空时回退至所属部门负责人） |
+| `department_manager_by_level` | 指定层级部门长 | 沿发起人所属部门父链向上回溯至 `org_level = N` 的部门并取其 `manager_id`（如 `org_level = 1` 即一级部门长） |
+| `current_department_manager` | 发起人本部门负责人 | 取发起人所在直属部门的 `manager_id` |
+| `multi_level_managers` | 逐级向上汇报链 | 从直属主管向上递归收集直至指定 `org_level` 部门长，配合串行模式逐级审批 |
+| `role_line` | 组织角色线 | 解析指定业务角色（如财务/法务/行政/总经理）下全部在职成员，可限定同组织或全公司 |
+| `specific_users` | 指定固定人员 | 指定 1~N 名在职人员，配合串行/并行或签/会审模式 |
+| `initiator_self` | 发起人本人 | 用于回执确认或归档确认节点 |
 
-### 3. 新增支撑表与通讯录 RPC
-- **`document_cc_recipients`（抄送表）**：
-  - 列：`id`、`document_id`、`recipient_id`、`added_by`、`note`、`read_at`、`created_at`；唯一约束 `(document_id, recipient_id)`。
-  - 权限联动：更新 `current_user_can_access_document(document_id)`，将抄送接收人纳入只读访问权限（可查看详情、轨迹、在线预览与下载附件，严禁编辑/撤回/审批）。
-- **`document_reminders`（催办记录表）**：
-  - 列：`id`、`document_id`、`approval_task_id`、`sender_id`、`recipient_id`、`message`、`created_at`。
-  - 冷却约束：RPC 校验同 `approval_task_id` 最近一次催办时间距今必须 ≥ **12 小时**。
-- **`list_selectable_profiles()`（受控通讯录 RPC）**：
-  - `security definer`，面向已登录用户仅返回启用状态（`status = 'active'`）人员的最小展示字段（`id`、`name`、`department_name`、`role_names`），供转办对象、抄送对象与流程节点指定审批人选择。
+- **空处理人/利益回避策略**：自动过滤停用账号与发起人本人（`initiator_self` 除外）；解析为空时按节点配置执行「自动跳过进入下一节点」「回退管理员兜底」或「阻断提交并给出清晰提示」。
 
-### 4. 内置开箱即用多套业务流程模板
-除保留并升级原有「通用 OA 公文」模板外，迁移脚本内置两套典型企业专用业务模板（管理员均可随时修改、停用或继续新建）：
-1. **通用 OA 公文**：保留原有标题/正文/紧急程度与两级审批，完全兼容历史单据。
-2. **采购申请审批**：内置自定义字段（采购品名、预估金额、供应商名称、期望交付日期、预算来源），默认审批链为「部门主管审批 → 行政/管理员终审」（管理员可直接在后台追加「财务审核」「总经理终审」等节点）。
-3. **请假/外出审批**：内置自定义字段（类型[年假/事假/病假/调休/出差]、开始日期、结束日期、请假天数），默认审批链为「部门主管审批 → 行政/管理员备案审批」。
+### 4. BPM 运行态三层表结构
+1. **`workflow_instances`（流程实例表）**：
+   - `id`、`document_id`（关联公文/业务单据）、`template_id`、`template_version`、`graph_snapshot jsonb`、`status`（`running` / `completed` / `returned_to_draft` / `withdrawn` / `terminated`）、`started_at`、`completed_at`。
+2. **`workflow_node_runs`（节点执行实例表）**：
+   - `id`、`instance_id`、`document_id`、`node_id`、`node_type`、`node_name`、`approval_mode`（`serial` / `any` / `all`）、`branch_key`、`status`（`active` / `completed` / `returned` / `cancelled`）、`entered_at`、`completed_at`。
+3. **`approval_tasks`（人工工作项表，平滑扩展）**：
+   - 新增列：`node_run_id uuid references public.workflow_node_runs(id) on delete cascade`、`sequence_no integer not null default 0`、`step_name text`、`delegated_from_id uuid references public.profiles(id)`、`target_node_id text`。
+   - `task_status` 扩展：`pending`（待处理）、`waiting`（串行排队中）、`approved`、`rejected`、`returned`、`transferred`、`withdrawn`、`skipped`、`cancelled`（或签/退回/并行取消）。
+4. **`documents` 增量列**：
+   - `form_data jsonb not null default '{}'::jsonb`：自定义业务表单数据。
+   - `active_instance_id uuid references public.workflow_instances(id) on delete set null`：当前最新流程实例。
+   - `status` 扩展支持 `in_review`（通用 BPM 审批中），同时完整兼容旧数据 `in_department_review` / `in_final_review`。
+5. **`document_cc_recipients`（抄送表）** 与 **`document_reminders`（催办表）**：
+   - `current_user_can_access_document(document_id)` 纳入抄送人只读访问。
+   - 催办表服务端强制校验同 `approval_task_id` 距上次催办必须 ≥ **12 小时**。
 
 ---
 
-## 三、功能模块详细设计
-
-### 1. 可视化流程与表单模板配置（后台 `/admin/workflows`）
-- **侧边栏入口**：「系统管理」下新增 **「流程模板」**（`/admin/workflows`）。
-- **模板列表页**：展示所有业务流程模板名称、唯一标识、状态（启用/停用）、自定义字段数、审批节点链路预览，支持「新建流程模板」「编辑配置」「启用/停用」。
-- **可视化设计器**（`/admin/workflows/new` 与 `/admin/workflows/[id]`）：
-  - **基础信息区**：模板名称、业务标识、说明、启用状态。
-  - **可视化审批链路区**：直观节点卡片链（`发起人提交` → `节点 1` → `节点 2` → ... → `审批归档`），支持「+ 添加审批节点」、上移/下移排序、删除节点、配置每个节点名称与审批人规则（部门主管 / 上级部门主管 / 指定角色 / 指定用户）、配置是否允许转办与退回。
-  - **可视化业务表单区**：支持「+ 添加业务字段」、上下调整顺序、删除字段、配置字段标签、字段类型（单行文本/多行文本/数字/日期/下拉单选）、必填开关与下拉选项。
-  - **校验规则**：保存前校验至少存在 1 个有效审批节点、审批人规则完整、字段键不重复。
-
-### 2. 多业务流程发起与动态表单渲染（`/documents/new` & `/documents/[id]`）
-- **发起页 `/documents/new`**：
-  - 顶部提供业务类型选择器（展示全部启用中的流程模板卡片/下拉），切换模板时动态加载对应自定义表单字段，并可视化展示该流程的审批节点预览链路。
-  - 必填校验覆盖基础字段与模板标记为必填的自定义字段，草稿与提交均持久化 `template_id` 与 `form_data`。
-- **详情页 `/documents/[id]`**：
-  - 展示所属业务模板标签与结构化自定义字段明细（草稿/退回态可编辑修改，审批中/已完成只读）。
-  - 升级为 **「审批链路进度条 + 全生命周期流程轨迹时间线」**：展示当前进度（已完成/当前待办/后续待流转）以及提交、各节点审批意见、转办、退回目标节点、撤回、抄送、催办与当前待办等待时长。
-
-### 3. 后台组织、用户、角色管理增强
-- **组织架构（`/admin/organization`）**：
-  - 树形缩进层级展示父子部门结构。
-  - 支持编辑部门名称、调整上级部门（服务端防环校验，禁止将自己或子部门设为上级）、配置部门主管、删除无子部门且无成员的空部门。
-- **用户管理（`/admin/users`）**：
-  - 创建真实登录账号优化（完善中文错误提示，如邮箱已注册、密码过短等）。
-  - 支持编辑用户姓名、调整部门与角色、**启用/停用账号**（停用用户在登录与会话校验阶段拦截，且从审批人/通讯录候选池排除）、**重置用户密码**。
-  - 增加按关键词（姓名/邮箱）、部门、角色筛选。
-- **角色权限（`/admin/roles`）**：
-  - 支持 **新建自定义业务角色**（如 `finance` 财务审核、`ceo` 总经理）及编辑角色说明与权限勾选，与可视化流程模板中的「按角色指定审批人」无缝打通。
-
-### 4. 四大流程动作增强
-- **转办 / 委派（`transfer_document_task`）**：当前待办人填写必填转办原因并选择目标在职用户（不可转给自己或发起人），关闭原待办并生成同节点新待办，通知新处理人与发起人。
-- **退回任意历史节点（`return_document_task`）**：
-  - 审批面板统一采用「退回」操作（替代原「驳回到起草」独立按钮），退回原因必填。
-  - 位于首审批节点（`step_index = 0`）时，退回目标固定为 **「起草节点（`draft`）」**。
-  - 位于后续审批节点（`step_index > 0`）时，可从下拉框选择退回至 **「起草节点」** 或 **此前任意已流转的历史审批节点**（自动指派给该节点最近一次实际处理人，若停用则按节点规则重新解析）。
-- **抄送与「抄送我的」（`add_document_cc_recipients`、`mark_cc_read`）**：
-  - 发起人、当前审批人、管理员可在详情页追加抄送人与附言，展示每位抄送人的「已阅 / 未阅」状态。
-  - 左侧导航「核心办公」新增 **「抄送我的」**（`/documents/cc`），工作台增加「抄送我的」统计卡片；被抄送人支持一键标为已阅且全程严格只读。
-- **催办（`remind_document_task`，12 小时冷却）**：
-  - 发起人在详情页与「我发起的」列表对审批中单据发起催办（可填简短附言），服务端校验同待办 **12 小时内仅允许催办 1 次**，冷却期返回精确剩余时长提示。
-
----
-
-## 四、PR 拆分与渐进交付计划（5 个 PR）
+## 三、PR 拆分与渐进交付计划（5 个 PR）
 
 ```mermaid
 flowchart LR
-  PR1["PR 1: 引擎数据底座 + 多级审批引擎 + 流程轨迹增强"] --> PR2["PR 2: 可视化流程模板设计器 + 多业务发起中心"]
-  PR2 --> PR3["PR 3: 后台组织树/用户启停重密/自定义角色增强"]
-  PR3 --> PR4["PR 4: 转办委派 + 退回任意历史节点"]
-  PR4 --> PR5["PR 5: 抄送与抄送我的 + 12h冷却催办 + 全流程QA"]
+  PR1["PR 1: HR组织体系底座 + 后台组织/用户/角色增强"] --> PR2["PR 2: BPM引擎核心 + 组织寻人 + 流程轨迹增强"]
+  PR2 --> PR3["PR 3: 可视化BPM流程图与表单设计器 + 多业务发起中心"]
+  PR3 --> PR4["PR 4: 转办/委派 + 退回任意历史节点"]
+  PR4 --> PR5["PR 5: 自动/手动抄送 + 12h催办 + 第2批全链路QA"]
 ```
 
 | 阶段 | 分支名 | 核心交付内容 | 验收标准 |
 | --- | --- | --- | --- |
-| **PR 1** | `feat/batch2-workflow-engine-and-timeline` | 增量数据库迁移（`documents`/`approval_tasks` 扩展、`document_cc_recipients`、`document_reminders`、`list_selectable_profiles`、内置采购与请假模板、升级通用多级审批 RPC）；公文详情页升级为「节点进度条 + 全生命周期流程轨迹时间线」 | 迁移平滑应用到本地 DB；既有第 1 批 207 用例全绿；新增多级审批引擎与轨迹测试通过 |
-| **PR 2** | `feat/batch2-visual-workflow-builder` | 管理员 `/admin/workflows` 列表与可视化流程/表单设计器（增删改排节点与字段、4 种审批人解析、启停模板）；`/documents/new` 多业务模板选择、动态自定义表单与审批链路预览；详情页展示与编辑自定义字段 | 浏览器实测管理员可视化新建 3 级采购流程模板 → 员工发起采购单并填写自定义字段 → 按配置链路逐级推进终审 |
-| **PR 3** | `feat/batch2-admin-management-enhancement` | 组织架构树形展示/编辑/防环/删除空部门；用户管理编辑姓名/启用停用（含登录拦截）/重置密码/筛选；角色管理支持新建自定义业务角色（如财务审核、总经理） | 浏览器实测新建部门树与主管、新建业务角色、新建并停用/启用/重密用户全链路通过 |
-| **PR 4** | `feat/batch2-transfer-and-return-node` | `transfer_document_task` 与 `return_document_task` 原子 RPC；审批面板整合「通过 / 退回指定节点（含起草节点） / 转办给他人」；通知标题提取、已办记录与时间线适配 | 浏览器实测多级审批中转办他人、终审退回中间审批节点重审、首节点退回起草节点修改重提全部通过 |
-| **PR 5** | `feat/batch2-cc-remind-and-qa` | `add_document_cc_recipients`、`mark_cc_read`、`remind_document_task`（12 小时冷却）RPC；`/documents/cc` 抄送我的页面与工作台统计；详情页与「我发起的」催办与冷却提示；第 2 批全路径端到端回归 QA | 浏览器实测抄送只读与附件预览、已阅标记、催办通知与 12 小时冷却拦截；全量 lint/typecheck/test 通过 |
+| **PR 1** | `feat/batch2-hr-org-and-admin` | 数据库迁移：`departments.org_level`、`profiles.direct_manager_id`、`profiles.job_title`、`list_selectable_profiles()`；升级后台 `/admin/organization`（树形层级缩进、编辑层级/上级防环/部门负责人、删除空部门）、`/admin/users`（创建/编辑姓名岗位直属主管部门角色/启停登录拦截/重置密码/筛选）、`/admin/roles`（新建自定义业务角色线如财务/法务/总经理） | 浏览器实测搭建多级部门树（公司→一级部门→二级部门）与直属主管汇报线、新建业务角色、停用账号拦截登录 |
+| **PR 2** | `feat/batch2-bpm-engine-core` | 数据库迁移：`workflow_instances`、`workflow_node_runs`、`document_cc_recipients`、`document_reminders`、`document_templates.workflow_graph/version`、`documents.form_data/active_instance_id`、`approval_tasks` 工作项扩展；实现 `lib/bpm/`（HR 组织寻人引擎 + 条件求值器 + BPM 图状态机：串行/并行或签/会审/条件分支/并行 Split-Join/自动抄送节点）+ 并发事务持久化；公文详情页升级为「BPM 流程进度图 + 全生命周期轨迹时间线」 | 纯引擎全覆盖单测（串行、并行或签、会审、条件分支、并行汇合、直属主管与一级部门长寻人）+ 第 1 批既有 207 用例全绿 |
+| **PR 3** | `feat/batch2-visual-bpm-designer` | 后台新增 `/admin/workflows` 列表与可视化 BPM 流程图 + 表单设计器（结构化可视化节点画布：插入审批/抄送/条件分支/并行分支节点、配置 7 种 HR 组织寻人策略与串行/并行/会审模式、配置条件表达式与自定义表单字段）；内置「通用 OA 公文」「采购申请审批」「请假/外出审批」模板；升级 `/documents/new` 多业务发起中心与**提交前动态寻人结果预览**（实时展示直属主管张三 → 一级部门长李四等解析结果） | 浏览器实测可视化新建多分支采购流程 → 员工发起采购单实时看到解析后的审批人链路 → 按条件分支/并行/会审真实流转完成 |
+| **PR 4** | `feat/batch2-transfer-and-return` | BPM 引擎与审批面板支持 **转办/委派**（保留所在节点串行/或签/会审语义）与 **退回任意历史节点**（统一「退回起草节点」与「退回历史审批节点」，自动取消同层并行/会审其余活跃工作项并重新激活目标节点）；更新已办列表与通知标题提取 | 浏览器实测多级审批中转办、终审退回历史节点重审、首节点退回起草节点修改重提全部通过 |
+| **PR 5** | `feat/batch2-cc-remind-and-qa` | 流程自动抄送节点 + 详情页手动追加抄送 + 左侧导航「抄送我的」（`/documents/cc`）与工作台统计 + 已阅标记与只读保护；催办功能（**12 小时冷却强校验**）与「我发起的」催办交互；第 2 批全场景企业级浏览器端到端 QA 回归 | 浏览器全链路跑通 HR 组织树 + 多业务可视化流程 + 条件/并行/会审 + 转办 + 退回 + 抄送只读 + 12 小时催办冷却，全量 lint/typecheck/test 通过 |
