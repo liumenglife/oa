@@ -11,6 +11,10 @@ export async function createSupabaseServerClient() {
     url,
     anonKey,
     {
+      auth: {
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
       cookies: {
         getAll() {
           return cookieStore.getAll();
