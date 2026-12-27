@@ -42,7 +42,9 @@ import { saveWorkflowTemplateAction } from "@/lib/workflow-template-actions";
 import {
   autoLayoutWorkflowGraph,
   templateFieldTypeLabels,
+  workflowFlowModeLabels,
   type TemplateFieldType,
+  type WorkflowFlowMode,
   type WorkflowTemplateField,
 } from "@/lib/workflow-templates";
 
@@ -54,6 +56,7 @@ type BpmWorkflowDesignerProps = {
   initialKey: string;
   initialName: string;
   initialDescription: string;
+  initialFlowMode?: WorkflowFlowMode;
   initialVersion?: number;
   initialIsActive: boolean;
   initialFields: WorkflowTemplateField[];
@@ -131,6 +134,7 @@ export function BpmWorkflowDesigner({
   initialKey,
   initialName,
   initialDescription,
+  initialFlowMode = "fixed",
   initialVersion = 1,
   initialIsActive,
   initialFields,
@@ -145,6 +149,7 @@ export function BpmWorkflowDesigner({
   const [templateKey, setTemplateKey] = useState(initialKey);
   const [templateName, setTemplateName] = useState(initialName);
   const [templateDescription, setTemplateDescription] = useState(initialDescription);
+  const [flowMode, setFlowMode] = useState<WorkflowFlowMode>(initialFlowMode);
   const [isActive, setIsActive] = useState(initialIsActive);
 
   // 业务表单字段
@@ -482,6 +487,7 @@ export function BpmWorkflowDesigner({
         key: templateKey,
         name: templateName,
         description: templateDescription,
+        flowMode,
         isActive,
         fields,
         workflowGraph: graphPayload,
@@ -520,7 +526,7 @@ export function BpmWorkflowDesigner({
           <div className="bpm-toolbar-title">
             <h1>{templateName || "未命名业务流程"}</h1>
             <small>
-              标识：{templateKey || "待填写"} · 当前版本 v{initialVersion} · {domainNodes.length} 个节点 / {domainEdges.length} 条连线
+              标识：{templateKey || "待填写"} · {workflowFlowModeLabels[flowMode]} · 当前版本 v{initialVersion} · {domainNodes.length} 个节点 / {domainEdges.length} 条连线
             </small>
           </div>
         </div>
@@ -573,6 +579,12 @@ export function BpmWorkflowDesigner({
         </p>
       ) : null}
 
+      {flowMode === "free_flow" && activeTab === "canvas" ? (
+        <p className="bpm-mode-banner" role="status">
+          当前模板已配置为「自由流模式」：起草人发起时可自由编排审批节点（串行 / 并行 / 会签）与末尾抄送，勾选发布到门户首页时系统自动追加「OA 管理员确认发布」合规节点；下方画布仅作为默认兜底拓扑。可在「基本信息」中切换模式。
+        </p>
+      ) : null}
+
       {activeTab === "meta" ? (
         <section className="list-panel bpm-meta-panel">
           <h2>流程基本信息</h2>
@@ -594,6 +606,16 @@ export function BpmWorkflowDesigner({
                 placeholder="例如：purchase_request"
                 disabled={mode === "edit"}
               />
+            </label>
+            <label>
+              <span>流程运行模式</span>
+              <select
+                value={flowMode}
+                onChange={(e) => setFlowMode(e.target.value as WorkflowFlowMode)}
+              >
+                <option value="fixed">固定画布模式（严格按下方流程图与条件分支执行）</option>
+                <option value="free_flow">自由流模式（起草人自选审批节点、模式、抄送与是否发布）</option>
+              </select>
             </label>
             <label>
               <span>流程说明</span>

@@ -2,6 +2,12 @@ import { buildDefaultGeneralDocumentGraph, validateWorkflowGraph } from "@/lib/b
 import type { BpmWorkflowGraph, OrgDirectorySnapshot } from "@/lib/bpm/types";
 
 export type TemplateFieldType = "text" | "textarea" | "number" | "date" | "select";
+export type WorkflowFlowMode = "fixed" | "free_flow";
+
+export const workflowFlowModeLabels: Record<WorkflowFlowMode, string> = {
+  fixed: "固定画布模式",
+  free_flow: "自由流模式",
+};
 
 export type WorkflowTemplateField = {
   key: string;
@@ -17,6 +23,7 @@ export type WorkflowTemplateRecord = {
   key: string;
   name: string;
   description: string;
+  flowMode: WorkflowFlowMode;
   version: number;
   isActive: boolean;
   fields: WorkflowTemplateField[];
@@ -29,6 +36,7 @@ type TemplateRow = {
   key: string;
   name: string;
   description: string | null;
+  flow_mode?: string | null;
   version: number | null;
   is_active: boolean;
   fields: unknown;
@@ -129,11 +137,13 @@ export function normalizeWorkflowGraph(raw: unknown): BpmWorkflowGraph {
 }
 
 function mapTemplateRow(row: TemplateRow): WorkflowTemplateRecord {
+  const flowMode: WorkflowFlowMode = row.flow_mode === "free_flow" ? "free_flow" : "fixed";
   return {
     id: row.id,
     key: row.key,
     name: row.name,
     description: row.description ?? "",
+    flowMode,
     version: row.version ?? 1,
     isActive: row.is_active,
     fields: normalizeTemplateFields(row.fields, row.key),
@@ -147,7 +157,7 @@ export async function listWorkflowTemplates(
   options?: { onlyActive?: boolean },
 ): Promise<WorkflowTemplateRecord[]> {
   let req = query(client, "document_templates").select(
-    "id,key,name,description,version,is_active,fields,workflow_graph,updated_at",
+    "id,key,name,description,flow_mode,version,is_active,fields,workflow_graph,updated_at",
   );
   if (options?.onlyActive) {
     req = req.eq("is_active", true);
@@ -164,7 +174,7 @@ export async function getWorkflowTemplateById(
   templateId: string,
 ): Promise<WorkflowTemplateRecord | null> {
   const { data, error } = await query(client, "document_templates")
-    .select("id,key,name,description,version,is_active,fields,workflow_graph,updated_at")
+    .select("id,key,name,description,flow_mode,version,is_active,fields,workflow_graph,updated_at")
     .eq("id", templateId)
     .maybeSingle();
 

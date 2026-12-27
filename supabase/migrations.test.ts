@@ -422,4 +422,24 @@ describe("supabase migrations", () => {
     expect(sql).toContain("interval '12 hours'");
     expect(sql).toContain("同一待办 12 小时内仅允许催办 1 次");
   });
+
+  it("ships free_flow mode, custom_workflow_graph, published_articles and org-tree visibility RLS in 0020 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260522_0020_free_flow_and_portal_publish.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("add column if not exists flow_mode");
+    expect(sql).toContain("set flow_mode = 'free_flow'");
+    expect(sql).toContain("add column if not exists custom_workflow_graph jsonb");
+    expect(sql).toContain("add column if not exists publish_config jsonb");
+    expect(sql).toContain("create table if not exists public.published_articles");
+    expect(sql).toContain("create table if not exists public.published_article_reads");
+    expect(sql).toContain("current_user_can_read_article");
+    expect(sql).toContain("with recursive user_ancestors as");
+    expect(sql).toContain("admin_upsert_published_article_for_document");
+    expect(sql).toContain("admin_quick_publish_article");
+    expect(sql).toContain("admin_unpublish_article");
+    expect(sql).toContain("record_article_view");
+  });
 });

@@ -4,17 +4,20 @@ import { ApprovalPanel } from "@/components/approval-panel";
 import { AttachmentManager } from "@/components/attachment-manager";
 import { BpmReadonlyGraph } from "@/components/bpm-readonly-graph";
 import { DocumentCcPanel } from "@/components/document-cc-panel";
+import { FreeFlowDraftField } from "@/components/free-flow-draft-field";
 import { RemindButton } from "@/components/remind-button";
 import { Sidebar } from "@/components/sidebar";
 import { WorkflowTrajectory } from "@/components/workflow-trajectory";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
+import { extractFreeFlowFromGraph, publishCategoryLabels, publishScopeLabels } from "@/lib/bpm/free-flow";
 import { saveDocumentDraftAction, submitDocumentDraftAction, withdrawSubmittedDocumentAction } from "@/lib/document-actions";
 import { requireAuthenticatedRole } from "@/lib/document-access";
 import { approvalDecisionLabel, documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
 import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
 import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { loadOrgDirectory } from "@/lib/workflow-templates";
 
 const urgencyOptions = Object.entries(urgencyLabels) as [DocumentUrgency, string][];
 
@@ -31,11 +34,25 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
   if (!profileId) {
     notFound();
   }
-  const document = await getDocumentDetail(await createSupabaseServerClient(), id, profileId);
+  const supabase = await createSupabaseServerClient();
+  const document = await getDocumentDetail(supabase, id, profileId);
 
   if (!document) {
     notFound();
   }
+
+  const isFreeFlowDraft = document.canSubmit && document.templateFlowMode === "free_flow";
+  const orgDirectoryForDraft = isFreeFlowDraft
+    ? await loadOrgDirectory(supabase).catch(() => ({
+        departments: [],
+        positions: [],
+        profiles: [],
+        roles: [],
+      }))
+    : null;
+  const initialFreeFlowPlan = isFreeFlowDraft
+    ? extractFreeFlowFromGraph(document.workflowGraph, document.publishConfig)
+    : null;
 
   const submitFromDetailAction = async (formData: FormData) => {
     "use server";
@@ -150,6 +167,15 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
             <dt>当前节点</dt>
             <dd>{document.currentStep}</dd>
           </div>
+          {document.publishConfig?.shouldPublish ? (
+            <div>
+              <dt>门户发布设置</dt>
+              <dd>
+                {publishCategoryLabels[document.publishConfig.category]} ·{" "}
+                {publishScopeLabels[document.publishConfig.scopeType]}
+              </dd>
+            </div>
+          ) : null}
         </dl>
         {document.canSubmit ? (
           <section className="list-panel" aria-labelledby="edit-draft-title">
@@ -236,6 +262,13 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
                   ))}
                 </select>
               </label>
+              {isFreeFlowDraft && orgDirectoryForDraft && initialFreeFlowPlan ? (
+                <FreeFlowDraftField
+                  initialPlan={initialFreeFlowPlan}
+                  directory={orgDirectoryForDraft}
+                  creatorId={profileId}
+                />
+              ) : null}
               <div className="form-actions">
                 <button type="submit">保存修改</button>
               </div>

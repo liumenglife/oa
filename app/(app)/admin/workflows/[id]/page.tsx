@@ -36,6 +36,7 @@ export default async function EditWorkflowTemplatePage({ params }: EditWorkflowT
         initialKey={template.key}
         initialName={template.name}
         initialDescription={template.description}
+        initialFlowMode={template.flowMode}
         initialVersion={template.version}
         initialIsActive={template.isActive}
         initialFields={template.fields}

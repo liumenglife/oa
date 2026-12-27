@@ -42,6 +42,7 @@ export async function saveWorkflowTemplateAction(payload: {
   key: string;
   name: string;
   description: string;
+  flowMode?: "fixed" | "free_flow";
   isActive: boolean;
   fields: WorkflowTemplateField[];
   workflowGraph: BpmWorkflowGraph;
@@ -68,6 +69,7 @@ export async function saveWorkflowTemplateAction(payload: {
       template_fields: payload.fields,
       template_graph: payload.workflowGraph,
       template_is_active: payload.isActive,
+      template_flow_mode: payload.flowMode ?? "fixed",
     });
 
     if (error) {

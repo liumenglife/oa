@@ -1,7 +1,8 @@
 import { documentStatusLabels, type DocumentStatus } from "@/lib/approval";
+import { normalizePublishConfig, type DocumentPublishConfig } from "@/lib/bpm/free-flow";
 import type { BpmApprovalMode, BpmNodeType, BpmWorkflowGraph, WorkflowNodeRunStatus } from "@/lib/bpm/types";
 import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
-import { normalizeTemplateFields, type WorkflowTemplateField } from "@/lib/workflow-templates";
+import { normalizeTemplateFields, type WorkflowFlowMode, type WorkflowTemplateField } from "@/lib/workflow-templates";
 
 export type DocumentListItem = {
   id: string;
@@ -72,8 +73,10 @@ export type DocumentDetail = DocumentListItem & {
   attachments: DocumentAttachmentItem[];
   templateKey?: string;
   templateName?: string;
+  templateFlowMode?: WorkflowFlowMode;
   templateFields?: WorkflowTemplateField[];
   formData?: Record<string, unknown>;
+  publishConfig?: DocumentPublishConfig;
   workflowGraph?: BpmWorkflowGraph;
   workflowNodes?: WorkflowTrajectoryNode[];
   returnableNodes?: ReturnableWorkflowNode[];
@@ -104,6 +107,7 @@ export type ApprovalTaskListItem = {
 type DocumentTemplateEmbed = {
   key?: string | null;
   name?: string | null;
+  flow_mode?: string | null;
   fields?: unknown;
   workflow_graph?: unknown;
 };
@@ -120,6 +124,8 @@ type DocumentRow = {
   current_task_id?: string | null;
   active_instance_id?: string | null;
   form_data?: Record<string, unknown> | null;
+  custom_workflow_graph?: unknown;
+  publish_config?: unknown;
   document_templates?: DocumentTemplateEmbed | DocumentTemplateEmbed[] | null;
   profiles?: { name?: string } | { name?: string }[] | null;
 };
@@ -364,7 +370,7 @@ function extractWorkflowGraph(raw: unknown): BpmWorkflowGraph | undefined {
 
 export async function getDocumentDetail(client: DocumentQueryClient, documentId: string, profileId: string): Promise<DocumentDetail | null> {
   const result = await query(client.from("documents"))
-    .select("id,title,body,urgency,status,current_step,current_task_id,active_instance_id,form_data,updated_at,creator_id,profiles(name),document_templates(key,name,fields,workflow_graph)")
+    .select("id,title,body,urgency,status,current_step,current_task_id,active_instance_id,form_data,custom_workflow_graph,publish_config,updated_at,creator_id,profiles(name),document_templates(key,name,flow_mode,fields,workflow_graph)")
     .eq("id", documentId)
     .maybeSingle();
 
@@ -381,10 +387,20 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
     : docRow.document_templates;
   const templateKey = embeddedTemplate?.key ?? undefined;
   const templateName = embeddedTemplate?.name ?? undefined;
+  const templateFlowMode: WorkflowFlowMode | undefined = embeddedTemplate
+    ? embeddedTemplate.flow_mode === "free_flow"
+      ? "free_flow"
+      : "fixed"
+    : undefined;
   const templateFields = embeddedTemplate
     ? normalizeTemplateFields(embeddedTemplate.fields, templateKey)
     : undefined;
-  let workflowGraph = extractWorkflowGraph(embeddedTemplate?.workflow_graph);
+  const publishConfig = docRow.publish_config
+    ? normalizePublishConfig(docRow.publish_config)
+    : undefined;
+  let workflowGraph =
+    extractWorkflowGraph(docRow.custom_workflow_graph) ??
+    extractWorkflowGraph(embeddedTemplate?.workflow_graph);
 
   const [attachments, tasks] = await Promise.all([
     readRows<AttachmentRow>(query(client.from("attachments")).select("id,file_name,content_type,size_bytes").eq("document_id", documentId).order("created_at", { ascending: true })),
@@ -553,10 +569,12 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
     })),
     ...(templateKey ? { templateKey } : {}),
     ...(templateName ? { templateName } : {}),
+    ...(templateFlowMode ? { templateFlowMode } : {}),
     ...(templateFields && templateFields.length > 0 ? { templateFields } : {}),
     ...(docRow.form_data && typeof docRow.form_data === "object" && Object.keys(docRow.form_data).length > 0
       ? { formData: docRow.form_data }
       : {}),
+    ...(publishConfig ? { publishConfig } : {}),
     ...(workflowGraph ? { workflowGraph } : {}),
     ...(workflowNodes ? { workflowNodes } : {}),
     ...(returnableNodes && returnableNodes.length > 0 ? { returnableNodes } : {}),
