@@ -1,4 +1,5 @@
 import { documentStatusLabels, type DocumentStatus } from "@/lib/approval";
+import type { BpmApprovalMode, BpmNodeType, WorkflowNodeRunStatus } from "@/lib/bpm/types";
 import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
 
 export type DocumentListItem = {
@@ -21,16 +22,42 @@ export type DocumentAttachmentItem = {
   sizeBytes: number;
 };
 
+export type WorkflowTrajectoryTaskItem = {
+  id: string;
+  assigneeName: string;
+  sequenceNo: number;
+  status: string;
+  decision: string | null;
+  comment: string;
+  actedAt: string;
+};
+
+export type WorkflowTrajectoryNode = {
+  id: string;
+  nodeId: string;
+  nodeType: BpmNodeType;
+  nodeName: string;
+  approvalMode: BpmApprovalMode | null;
+  status: WorkflowNodeRunStatus;
+  enteredAt: string;
+  completedAt: string | null;
+  note: string;
+  ccRecipientNames: string[];
+  tasks: WorkflowTrajectoryTaskItem[];
+};
+
 export type DocumentDetail = DocumentListItem & {
   currentTaskId: string | null;
   canApprove: boolean;
   attachments: DocumentAttachmentItem[];
+  workflowNodes?: WorkflowTrajectoryNode[];
   history: {
     id: string;
     actor: string;
     action: string;
     comment: string;
     actedAt: string;
+    stepName?: string;
   }[];
 };
 
@@ -57,6 +84,7 @@ type DocumentRow = {
   updated_at: string;
   creator_id: string;
   current_task_id?: string | null;
+  active_instance_id?: string | null;
   profiles?: { name?: string } | { name?: string }[] | null;
 };
 
@@ -64,10 +92,33 @@ type ApprovalTaskRow = {
   id: string;
   assignee_id: string;
   step_key: string;
+  step_name?: string | null;
+  node_run_id?: string | null;
+  sequence_no?: number | null;
   task_status: string;
   decision: string | null;
   comment: string | null;
   acted_at: string | null;
+  profiles?: { name?: string } | { name?: string }[] | null;
+};
+
+type WorkflowNodeRunRow = {
+  id: string;
+  instance_id: string;
+  node_id: string;
+  node_type: BpmNodeType;
+  node_name: string;
+  approval_mode: BpmApprovalMode | null;
+  status: WorkflowNodeRunStatus;
+  metadata?: Record<string, unknown> | null;
+  entered_at: string;
+  completed_at: string | null;
+};
+
+type DocumentCcRecipientRow = {
+  id: string;
+  node_run_id: string | null;
+  recipient_id: string;
   profiles?: { name?: string } | { name?: string }[] | null;
 };
 
@@ -144,7 +195,7 @@ function listItem(row: DocumentRow, profileId?: string): DocumentListItem {
     currentStep: row.current_step ?? documentStatusLabels[row.status],
     updatedAt: formatDate(row.updated_at),
     canSubmit: isCreator && (row.status === "draft" || row.status === "withdrawn"),
-    canWithdraw: isCreator && row.status === "in_department_review",
+    canWithdraw: isCreator && (row.status === "in_department_review" || row.status === "in_review"),
   };
 }
 
@@ -208,7 +259,12 @@ export async function listTodoApprovalTasks(client: DocumentQueryClient, profile
 
   return rows
     .map(taskItem)
-    .filter((item) => item.status === "in_department_review" || item.status === "in_final_review");
+    .filter(
+      (item) =>
+        item.status === "in_department_review" ||
+        item.status === "in_final_review" ||
+        item.status === "in_review",
+    );
 }
 
 export async function listDoneApprovalTasks(client: DocumentQueryClient, profileId: string) {
@@ -223,9 +279,37 @@ export async function listDoneApprovalTasks(client: DocumentQueryClient, profile
   return rows.map(taskItem);
 }
 
+function buildNodeRunNote(row: WorkflowNodeRunRow): string {
+  const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
+  if (meta.skipped === true) {
+    return typeof meta.reason === "string" && meta.reason ? meta.reason : "未匹配到处理人，已自动跳过";
+  }
+  if (row.node_type === "condition") {
+    const label = typeof meta.matchedEdgeLabel === "string" && meta.matchedEdgeLabel ? meta.matchedEdgeLabel : "";
+    return label ? `命中条件分支：${label}` : "已完成条件判断";
+  }
+  if (row.node_type === "parallel_split") {
+    const branches = Array.isArray(meta.branchTargetNodeIds) ? meta.branchTargetNodeIds.length : 0;
+    return branches > 0 ? `已同时发起 ${branches} 条并行分支` : "已发起并行分支";
+  }
+  if (row.node_type === "parallel_join") {
+    const required = Array.isArray(meta.requiredFromNodeIds) ? meta.requiredFromNodeIds.length : 0;
+    const arrived = Array.isArray(meta.arrivedFromNodeIds) ? meta.arrivedFromNodeIds.length : 0;
+    if (required > 0) {
+      return row.status === "completed"
+        ? `全部 ${required} 条并行分支已汇合`
+        : `等待并行分支汇合（已完成 ${arrived}/${required}）`;
+    }
+  }
+  if (meta.fallbackUsed === true && typeof meta.reason === "string") {
+    return meta.reason;
+  }
+  return "";
+}
+
 export async function getDocumentDetail(client: DocumentQueryClient, documentId: string, profileId: string): Promise<DocumentDetail | null> {
   const result = await query(client.from("documents"))
-    .select("id,title,body,urgency,status,current_step,current_task_id,updated_at,creator_id,profiles(name)")
+    .select("id,title,body,urgency,status,current_step,current_task_id,active_instance_id,updated_at,creator_id,profiles(name)")
     .eq("id", documentId)
     .maybeSingle();
 
@@ -236,28 +320,115 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
     return null;
   }
 
+  const docRow = result.data as DocumentRow;
   const [attachments, tasks] = await Promise.all([
     readRows<AttachmentRow>(query(client.from("attachments")).select("id,file_name,content_type,size_bytes").eq("document_id", documentId).order("created_at", { ascending: true })),
-    readRows<ApprovalTaskRow>(query(client.from("approval_tasks")).select("id,assignee_id,step_key,task_status,decision,comment,acted_at,profiles(name)").eq("document_id", documentId).order("created_at", { ascending: true })),
+    readRows<ApprovalTaskRow>(query(client.from("approval_tasks")).select("id,assignee_id,step_key,step_name,node_run_id,sequence_no,task_status,decision,comment,acted_at,profiles!approval_tasks_assignee_id_fkey(name)").eq("document_id", documentId).order("created_at", { ascending: true })),
   ]);
-  const currentTaskId = (result.data as DocumentRow).current_task_id ?? null;
+
+  let workflowNodes: WorkflowTrajectoryNode[] | undefined;
+  let instanceHasHandledTask = false;
+
+  if (docRow.active_instance_id) {
+    const [nodeRuns, ccRows] = await Promise.all([
+      readRows<WorkflowNodeRunRow>(
+        query(client.from("workflow_node_runs"))
+          .select("id,instance_id,node_id,node_type,node_name,approval_mode,status,metadata,entered_at,completed_at")
+          .eq("instance_id", docRow.active_instance_id)
+          .order("entered_at", { ascending: true }),
+      ),
+      readRows<DocumentCcRecipientRow>(
+        query(client.from("document_cc_recipients"))
+          .select("id,node_run_id,recipient_id,profiles!document_cc_recipients_recipient_id_fkey(name)")
+          .eq("document_id", documentId)
+          .order("created_at", { ascending: true }),
+      ),
+    ]);
+
+    const instanceRunIds = new Set(nodeRuns.map((nr) => nr.id));
+    instanceHasHandledTask = tasks.some(
+      (task) =>
+        task.node_run_id &&
+        instanceRunIds.has(task.node_run_id) &&
+        ["approved", "rejected", "returned", "transferred"].includes(task.task_status),
+    );
+
+    const tasksByRunId = new Map<string, WorkflowTrajectoryTaskItem[]>();
+    for (const task of tasks) {
+      if (!task.node_run_id || !instanceRunIds.has(task.node_run_id)) {
+        continue;
+      }
+      const list = tasksByRunId.get(task.node_run_id) ?? [];
+      list.push({
+        id: task.id,
+        assigneeName: profileName(task),
+        sequenceNo: task.sequence_no ?? 1,
+        status: task.task_status,
+        decision: task.decision,
+        comment: task.comment ?? "",
+        actedAt: formatDate(task.acted_at),
+      });
+      tasksByRunId.set(task.node_run_id, list);
+    }
+
+    const ccNamesByRunId = new Map<string, string[]>();
+    for (const cc of ccRows) {
+      if (!cc.node_run_id || !instanceRunIds.has(cc.node_run_id)) {
+        continue;
+      }
+      const list = ccNamesByRunId.get(cc.node_run_id) ?? [];
+      list.push(profileName(cc));
+      ccNamesByRunId.set(cc.node_run_id, list);
+    }
+
+    workflowNodes = nodeRuns.map((nr) => ({
+      id: nr.id,
+      nodeId: nr.node_id,
+      nodeType: nr.node_type,
+      nodeName: nr.node_name,
+      approvalMode: nr.approval_mode,
+      status: nr.status,
+      enteredAt: formatDate(nr.entered_at),
+      completedAt: nr.completed_at ? formatDate(nr.completed_at) : null,
+      note: buildNodeRunNote(nr),
+      ccRecipientNames: ccNamesByRunId.get(nr.id) ?? [],
+      tasks: (tasksByRunId.get(nr.id) ?? []).sort((a, b) => a.sequenceNo - b.sequenceNo),
+    }));
+  }
+
+  const myPendingTask = tasks.find(
+    (task) => task.assignee_id === profileId && task.task_status === "pending",
+  );
+  const currentTaskId = myPendingTask?.id ?? docRow.current_task_id ?? null;
+  const baseItem = listItem(docRow, profileId);
+
+  const canWithdraw = docRow.active_instance_id
+    ? docRow.creator_id === profileId &&
+      (docRow.status === "in_department_review" ||
+        docRow.status === "in_final_review" ||
+        docRow.status === "in_review") &&
+      !instanceHasHandledTask
+    : baseItem.canWithdraw;
 
   return {
-    ...listItem(result.data as DocumentRow, profileId),
+    ...baseItem,
+    canWithdraw,
     currentTaskId,
-    canApprove: tasks.some((task) => task.id === currentTaskId && task.assignee_id === profileId && task.task_status === "pending"),
+    canApprove: Boolean(myPendingTask) && docRow.status !== "draft" && docRow.status !== "withdrawn",
     attachments: attachments.map((attachment) => ({
       id: attachment.id,
       fileName: attachment.file_name,
       contentType: attachment.content_type ?? "application/octet-stream",
       sizeBytes: typeof attachment.size_bytes === "number" ? attachment.size_bytes : 0,
     })),
+    ...(workflowNodes ? { workflowNodes } : {}),
     history: tasks.map((task) => ({
       id: task.id,
       actor: profileName(task),
       action: task.decision ?? task.task_status,
       comment: task.comment ?? "",
       actedAt: formatDate(task.acted_at),
+      ...(task.step_name ? { stepName: task.step_name } : {}),
     })),
   };
 }
@@ -268,9 +439,14 @@ export function documentUrgencyLabel(urgency: DocumentUrgency) {
 
 const decisionLabels: Record<string, string> = {
   approved: "已通过",
-  rejected: "已驳回",
+  rejected: "已退回起草",
+  returned: "已退回",
+  transferred: "已转办",
   pending: "待审批",
+  waiting: "排队中",
   withdrawn: "已撤回",
+  cancelled: "已自动取消",
+  skipped: "已跳过",
 };
 
 export function approvalDecisionLabel(decision: string) {

@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ApprovalPanel } from "@/components/approval-panel";
 import { AttachmentManager } from "@/components/attachment-manager";
 import { Sidebar } from "@/components/sidebar";
+import { WorkflowTrajectory } from "@/components/workflow-trajectory";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
 import { saveDocumentDraftAction, submitDocumentDraftAction, withdrawSubmittedDocumentAction } from "@/lib/document-actions";
@@ -159,12 +160,14 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
           initialAttachments={document.attachments}
           readOnly={!document.canSubmit}
         />
+        <WorkflowTrajectory nodes={document.workflowNodes} />
         <section className="history-list" aria-labelledby="history-title">
           <h2 id="history-title">审批记录</h2>
           {document.history.map((record) => (
             <article key={record.id}>
               <strong>{record.actor}</strong>
-              <span className={record.action === "rejected" ? "badge badge-danger" : record.action === "approved" ? "badge badge-success" : "badge badge-neutral"}>
+              {record.stepName ? <span className="badge badge-neutral">{record.stepName}</span> : null}
+              <span className={record.action === "rejected" || record.action === "returned" ? "badge badge-danger" : record.action === "approved" ? "badge badge-success" : "badge badge-neutral"}>
                 {approvalDecisionLabel(record.action)}
               </span>
               {record.comment ? <p>{record.comment}</p> : null}

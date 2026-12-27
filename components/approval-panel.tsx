@@ -43,7 +43,7 @@ export function ApprovalPanel({ document, error }: ApprovalPanelProps) {
         <div className="form-actions">
           <button type="submit">通过</button>
           <button type="submit" formAction={rejectTask} className="danger-btn">
-            驳回到起草
+            退回起草节点
           </button>
         </div>
       </form>

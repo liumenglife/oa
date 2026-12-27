@@ -92,6 +92,8 @@ export function extractNotificationDocumentTitle(notification: Pick<Notification
     /\s*已由发起人撤回[。.]?$/,
     /\s*已通过.*$/,
     /\s*已被驳回.*$/,
+    /\s*已被退回.*$/,
+    /\s*已抄送给您.*$/,
     /\s*已流转.*$/,
   ];
 

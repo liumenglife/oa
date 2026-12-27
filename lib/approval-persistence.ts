@@ -1,6 +1,9 @@
+import { approveBpmTask, rejectBpmTaskToDraft } from "@/lib/bpm/runtime";
+
 export type ApprovalMutationResult = { ok: true; documentId: string } | { ok: false; error: string };
 
 export type ApprovalPersistenceClient = {
+  from?: (table: string) => unknown;
   rpc?: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
 };
 
@@ -51,6 +54,11 @@ export async function approveDocumentTask(
   }
 
   const normalizedComment = comment?.trim() ?? "";
+  const bpmResult = await approveBpmTask(client, actorProfileId, taskId, normalizedComment);
+  if (!("fallbackLegacy" in bpmResult)) {
+    return bpmResult;
+  }
+
   const args: Record<string, unknown> = {
     actor_profile_id: actorProfileId,
     task_id: taskId,
@@ -74,6 +82,11 @@ export async function rejectDocumentTask(
   }
   if (!normalizedComment) {
     return { ok: false, error: "驳回意见不能为空" };
+  }
+
+  const bpmResult = await rejectBpmTaskToDraft(client, actorProfileId, taskId, normalizedComment);
+  if (!("fallbackLegacy" in bpmResult)) {
+    return bpmResult;
   }
 
   return callApprovalRpc(client, "reject_document_task", {

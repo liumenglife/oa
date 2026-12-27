@@ -1,8 +1,10 @@
+import { startBpmWorkflowForDocument, withdrawBpmDocument } from "@/lib/bpm/runtime";
 import type { DocumentUrgency } from "@/lib/documents";
 
 export type DocumentMutationResult = { ok: true; documentId: string } | { ok: false; error: string };
 
 export type DocumentPersistenceClient = {
+  from?: (table: string) => unknown;
   rpc?: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
 };
 
@@ -83,6 +85,11 @@ export async function submitDocumentDraft(
     return { ok: false, error: "公文不能为空" };
   }
 
+  const bpmResult = await startBpmWorkflowForDocument(client, actorProfileId, documentId);
+  if (!("fallbackLegacy" in bpmResult)) {
+    return bpmResult;
+  }
+
   return callDocumentRpc(client, "submit_document_draft", {
     actor_profile_id: actorProfileId,
     target_document_id: documentId,
@@ -96,6 +103,11 @@ export async function withdrawSubmittedDocument(
 ): Promise<DocumentMutationResult> {
   if (!documentId) {
     return { ok: false, error: "公文不能为空" };
+  }
+
+  const bpmResult = await withdrawBpmDocument(client, actorProfileId, documentId);
+  if (!("fallbackLegacy" in bpmResult)) {
+    return bpmResult;
   }
 
   return callDocumentRpc(client, "withdraw_submitted_document", {
