@@ -25,6 +25,12 @@ export async function POST(request: Request) {
   }
 
   const client = await createSupabaseServerClient();
+  const { data: docRow } = await client.from("documents").select("status,creator_id").eq("id", documentId).maybeSingle();
+  const editableStatuses = new Set(["draft", "withdrawn", "rejected"]);
+  if (!docRow || !editableStatuses.has(String(docRow.status)) || docRow.creator_id !== session.user.id) {
+    return NextResponse.json({ ok: false, error: "公文已提交审批，当前为只读状态，如需修改附件请先撤回" }, { status: 403 });
+  }
+
   const uploaded: { id: string; fileName: string; contentType: string; sizeBytes: number }[] = [];
   const errors: { fileName: string; error: string }[] = [];
 

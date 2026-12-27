@@ -10,7 +10,6 @@ export default async function AdminRolesPage() {
 
   return (
     <AdminShell user={session.user} currentPath="/admin/roles">
-      <p className="eyebrow">Admin Console</p>
       <h1>角色权限</h1>
       <p className="intro">管理员可查看角色与权限矩阵，并提交角色权限分配。</p>
       <section className="list-panel" aria-labelledby="role-matrix-title">

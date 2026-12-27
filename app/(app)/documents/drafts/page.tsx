@@ -29,7 +29,6 @@ export default async function DraftDocumentsPage({ searchParams }: DraftDocument
     return (
       <main className="auth-shell">
         <section className="login-card" aria-labelledby="auth-required-title">
-          <p className="eyebrow">Authentication Required</p>
           <h1 id="auth-required-title">请先登录</h1>
           <p className="intro">未认证用户不会看到草稿箱业务列表。</p>
           <div className="hero-actions">
@@ -48,7 +47,6 @@ export default async function DraftDocumentsPage({ searchParams }: DraftDocument
       <section className="workbench document-page" aria-labelledby="drafts-title">
         <header className="page-header">
           <div>
-            <p className="eyebrow">Draft Box</p>
             <h1 id="drafts-title">草稿箱</h1>
             <p className="intro">草稿箱只展示当前登录用户保存或撤回后的真实公文。</p>
           </div>
@@ -65,7 +63,11 @@ export default async function DraftDocumentsPage({ searchParams }: DraftDocument
         <ul className="item-list">
           {items.map((item) => (
             <li key={item.id}>
-              <strong>{item.title}</strong>
+              <strong>
+                <Link className="item-title-link" href={`/documents/${item.id}`}>
+                  {item.title}
+                </Link>
+              </strong>
               <div className="item-meta-row">
                 <span className="badge badge-neutral">{item.currentStep}</span>
                 <span className="badge badge-accent">{documentStatusLabels[item.status]}</span>

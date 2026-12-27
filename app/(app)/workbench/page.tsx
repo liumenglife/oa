@@ -25,7 +25,6 @@ export default async function WorkbenchPage() {
     return (
       <main className="auth-shell">
         <section className="login-card" aria-labelledby="auth-required-title">
-          <p className="eyebrow">Authentication Required</p>
           <h1 id="auth-required-title">请先登录</h1>
           <p className="intro">当前没有有效会话，工作台不会默认按员工身份开放业务列表。</p>
           <div className="hero-actions">
@@ -53,7 +52,6 @@ export default async function WorkbenchPage() {
       <section className="workbench document-page" aria-labelledby="workbench-title">
         <header className="page-header">
           <div>
-            <p className="eyebrow">Role-aware Workbench</p>
             <h1 id="workbench-title">工作台</h1>
             <p className="intro">
               当前展示 {session.user.name} 在真实业务数据中的待办、已办、我发起和草稿统计。

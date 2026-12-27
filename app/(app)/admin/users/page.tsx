@@ -14,7 +14,6 @@ export default async function AdminUsersPage() {
 
   return (
     <AdminShell user={session.user} currentPath="/admin/users">
-      <p className="eyebrow">Admin Console</p>
       <h1>用户管理</h1>
       <p className="intro">管理员可创建真实登录账号，并调整用户部门归属与角色分配。</p>
       <section className="list-panel" aria-labelledby="create-user-title">

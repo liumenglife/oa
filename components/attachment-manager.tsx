@@ -8,6 +8,7 @@ type AttachmentManagerProps = {
   documentId: string;
   initialAttachments: DocumentAttachmentItem[];
   initialError?: string;
+  readOnly?: boolean;
 };
 
 const PREVIEWABLE_MIME_TYPES = new Set([
@@ -50,7 +51,7 @@ function canPreviewAttachment(item: DocumentAttachmentItem) {
   return lower.endsWith(".pdf") || lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".txt");
 }
 
-export function AttachmentManager({ documentId, initialAttachments, initialError }: AttachmentManagerProps) {
+export function AttachmentManager({ documentId, initialAttachments, initialError, readOnly = false }: AttachmentManagerProps) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [attachments, setAttachments] = useState<DocumentAttachmentItem[]>(initialAttachments);
@@ -186,7 +187,11 @@ export function AttachmentManager({ documentId, initialAttachments, initialError
       <div className="attachment-header">
         <div>
           <strong id="attachment-title">附件</strong>
-          <p className="intro">支持拖拽或批量选择多个文件（PDF、Word、Excel、PNG、JPG、TXT），单个文件不超过 100MB。</p>
+          {readOnly ? (
+            <p className="intro">公文已进入审批流转，附件当前为只读状态，仅支持在线预览与下载。</p>
+          ) : (
+            <p className="intro">支持拖拽或批量选择多个文件（PDF、Word、Excel、PNG、JPG、TXT），单个文件不超过 100MB。</p>
+          )}
         </div>
         <span className="badge badge-neutral tabular-nums">{attachments.length} 个附件</span>
       </div>
@@ -202,54 +207,56 @@ export function AttachmentManager({ documentId, initialAttachments, initialError
         </p>
       ) : null}
 
-      <div
-        className={`attachment-dropzone${isDragging ? " is-dragging" : ""}${isUploading ? " is-uploading" : ""}`}
-        onDragOver={handleDragOver}
-        onDragEnter={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        onClick={() => {
-          if (!isUploading) {
-            inputRef.current?.click();
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if ((event.key === "Enter" || event.key === " ") && !isUploading) {
-            event.preventDefault();
-            inputRef.current?.click();
-          }
-        }}
-        aria-label="拖拽文件到此处或点击选择多个附件上传"
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.txt"
-          className="sr-only"
-          onChange={handleFileInputChange}
-          disabled={isUploading}
-        />
-        <div className="attachment-dropzone-content">
-          <span className="attachment-dropzone-title">
-            {isUploading ? uploadStatus || "正在上传附件..." : isDragging ? "松开鼠标即可开始上传" : "将文件拖拽至此处，或点击选择文件"}
-          </span>
-          <span className="attachment-dropzone-hint">支持一次选择或拖入多个文件自动逐个上传</span>
-        </div>
-        <button
-          type="button"
-          className="secondary-btn"
-          disabled={isUploading}
-          onClick={(event) => {
-            event.stopPropagation();
-            inputRef.current?.click();
+      {!readOnly ? (
+        <div
+          className={`attachment-dropzone${isDragging ? " is-dragging" : ""}${isUploading ? " is-uploading" : ""}`}
+          onDragOver={handleDragOver}
+          onDragEnter={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          onClick={() => {
+            if (!isUploading) {
+              inputRef.current?.click();
+            }
           }}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if ((event.key === "Enter" || event.key === " ") && !isUploading) {
+              event.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+          aria-label="拖拽文件到此处或点击选择多个附件上传"
         >
-          {isUploading ? "上传中..." : "选择文件"}
-        </button>
-      </div>
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.txt"
+            className="sr-only"
+            onChange={handleFileInputChange}
+            disabled={isUploading}
+          />
+          <div className="attachment-dropzone-content">
+            <span className="attachment-dropzone-title">
+              {isUploading ? uploadStatus || "正在上传附件..." : isDragging ? "松开鼠标即可开始上传" : "将文件拖拽至此处，或点击选择文件"}
+            </span>
+            <span className="attachment-dropzone-hint">支持一次选择或拖入多个文件自动逐个上传</span>
+          </div>
+          <button
+            type="button"
+            className="secondary-btn"
+            disabled={isUploading}
+            onClick={(event) => {
+              event.stopPropagation();
+              inputRef.current?.click();
+            }}
+          >
+            {isUploading ? "上传中..." : "选择文件"}
+          </button>
+        </div>
+      ) : null}
 
       {attachments.length > 0 ? (
         <ul className="attachment-list">
@@ -301,14 +308,16 @@ export function AttachmentManager({ documentId, initialAttachments, initialError
                   <a className="attachment-action-link" href={downloadHref}>
                     下载
                   </a>
-                  <button
-                    type="button"
-                    className="attachment-delete-btn"
-                    disabled={deletingId === attachment.id}
-                    onClick={() => void handleDelete(attachment)}
-                  >
-                    {deletingId === attachment.id ? "删除中..." : "删除"}
-                  </button>
+                  {!readOnly ? (
+                    <button
+                      type="button"
+                      className="attachment-delete-btn"
+                      disabled={deletingId === attachment.id}
+                      onClick={() => void handleDelete(attachment)}
+                    >
+                      {deletingId === attachment.id ? "删除中..." : "删除"}
+                    </button>
+                  ) : null}
                 </div>
               </li>
             );

@@ -46,7 +46,6 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
       <section className="workbench document-page" aria-labelledby="document-title">
         <header className="page-header">
           <div>
-            <p className="eyebrow">Document Detail</p>
             <h1 id="document-title">{document.title}</h1>
             <p className="intro">发起人：{document.creatorName} · 更新时间：{document.updatedAt}</p>
           </div>
@@ -90,6 +89,7 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
           documentId={document.id}
           initialAttachments={document.attachments}
           initialError={params?.error}
+          readOnly={!document.canSubmit}
         />
         <section className="history-list" aria-labelledby="history-title">
           <h2 id="history-title">审批记录</h2>
