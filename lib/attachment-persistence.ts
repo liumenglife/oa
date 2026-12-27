@@ -17,7 +17,7 @@ export type AttachmentPersistenceClient = {
 };
 
 const ATTACHMENT_BUCKET = "oa-attachments";
-const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024;
+const MAX_ATTACHMENT_SIZE_BYTES = 100 * 1024 * 1024;
 const SIGNED_URL_TTL_SECONDS = 300;
 const ALLOWED_ATTACHMENT_MIME_TYPES = new Set([
   "application/pdf",
@@ -108,7 +108,7 @@ export async function uploadDocumentAttachment(
     return { ok: false, error: "附件不能为空" };
   }
   if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
-    return { ok: false, error: "附件不能超过 10MB" };
+    return { ok: false, error: "附件不能超过 100MB" };
   }
   if (!ALLOWED_ATTACHMENT_MIME_TYPES.has(file.type)) {
     return { ok: false, error: "附件类型不支持" };
