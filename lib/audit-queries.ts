@@ -31,7 +31,7 @@ export const auditActionMeta: Record<
   "document.cc_added": { label: "追加抄送", category: "document" },
   "document.reminded": { label: "发起催办", category: "document" },
   "approval.department_approved": { label: "部门审批通过", category: "approval" },
-  "approval.final_approved": { label: "行政终审通过", category: "approval" },
+  "approval.final_approved": { label: "终审审批通过", category: "approval" },
   "approval.task_approved": { label: "节点审批通过", category: "approval" },
   "approval.rejected": { label: "退回起草节点", category: "approval" },
   "approval.returned_to_node": { label: "退回历史节点", category: "approval" },

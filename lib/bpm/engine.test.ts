@@ -29,13 +29,13 @@ const directory = {
     { id: "p-fin-1", name: "财务甲", departmentId: "d1", directManagerId: "p-ceo", roleKeys: ["finance"], positionIds: ["pos-fin"] },
     { id: "p-fin-2", name: "财务乙", departmentId: "d1", directManagerId: "p-ceo", roleKeys: ["finance"], positionIds: ["pos-fin"] },
     { id: "p-legal-1", name: "法务甲", departmentId: "d1", directManagerId: "p-ceo", roleKeys: ["legal"], positionIds: ["pos-legal"] },
-    { id: "p-admin", name: "行政管理员", departmentId: "co", directManagerId: null, roleKeys: ["admin"], positionIds: [] },
+    { id: "p-admin", name: "系统管理员", departmentId: "co", directManagerId: null, roleKeys: ["admin"], positionIds: [] },
     { id: "p-ceo", name: "总裁", departmentId: "co", directManagerId: null, roleKeys: ["ceo"], positionIds: [] },
   ],
   roles: [
     { id: "r1", key: "employee", name: "普通员工", description: null },
     { id: "r2", key: "department_manager", name: "部门主管", description: null },
-    { id: "r3", key: "admin", name: "行政/管理员", description: null },
+    { id: "r3", key: "admin", name: "系统管理员", description: null },
     { id: "r4", key: "finance", name: "财务", description: null },
     { id: "r5", key: "legal", name: "法务", description: null },
   ],
@@ -128,7 +128,7 @@ describe("BPM 有向图核心引擎", () => {
       generateId: gen,
     });
     expect(deptPlan.documentStatus).toBe("in_final_review");
-    expect(deptPlan.currentStep).toBe("行政/管理员终审");
+    expect(deptPlan.currentStep).toBe("终审审批");
     expect(deptPlan.insertTasks[0].assigneeId).toBe("p-admin");
     expect(deptPlan.notifications.some((n) => n.recipientId === "p-emp" && n.title === "部门审批已通过")).toBe(true);
     applyPlan(state, deptPlan);
@@ -436,7 +436,7 @@ describe("BPM 有向图核心引擎", () => {
     // 5. 小额单据预览路由跳过并行分支直接到行政归档审批
     const smallPreview = previewWorkflowRoute(graph, makeContext({ amount: 2000 }));
     expect(smallPreview.map((s) => s.nodeId)).toEqual(["start", "cond", "final", "end"]);
-    expect(smallPreview.find((s) => s.nodeId === "final")?.assigneeNames).toEqual(["行政管理员"]);
+    expect(smallPreview.find((s) => s.nodeId === "final")?.assigneeNames).toEqual(["系统管理员"]);
   });
 
   it("支持终审节点退回此前已完成的历史审批节点并重新激活审批", () => {

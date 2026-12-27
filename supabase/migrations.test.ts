@@ -518,4 +518,18 @@ describe("supabase migrations", () => {
     expect(sql).toContain("create or replace function public.apply_seal_to_article");
     expect(sql).toContain("create or replace function public.revoke_seal_usage");
   });
+
+  it("renames legacy admin demo role and placeholder seed names in 0026 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260528_0026_rename_system_admin_and_seed_names.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("set name = '系统管理员'");
+    expect(sql).toContain("where key = 'admin'");
+    expect(sql).toContain("where key = 'document:approve_final'");
+    expect(sql).toContain("set name = '终审审批'");
+    expect(sql).toContain("set name = '李明'");
+    expect(sql).toContain("set name = '张伟'");
+  });
 });

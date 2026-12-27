@@ -31,7 +31,7 @@ export const demoAuditEvents: AuditEvent[] = [
     type: "approval.decided",
     actorId: "demo-manager",
     targetId: "doc-002",
-    summary: "部门主管审批通过，流转到行政终审。",
+    summary: "部门主管审批通过，流转到终审审批。",
     occurredAt: "2026-05-03 11:15",
   },
 ];

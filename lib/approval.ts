@@ -35,7 +35,7 @@ const transitions: Partial<Record<DocumentStatus, Partial<Record<ApprovalAction,
 export const documentStatusLabels: Record<DocumentStatus, string> = {
   draft: "草稿",
   in_department_review: "部门主管审批中",
-  in_final_review: "行政终审中",
+  in_final_review: "终审审批中",
   in_review: "审批中",
   approved: "已完成",
   withdrawn: "已撤回",

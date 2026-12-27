@@ -4,6 +4,8 @@ import {
   canAccessMenuForUser,
   hasPermission,
   menusForUser,
+  permissionLabels,
+  roleLabels,
 } from "@/lib/permissions";
 import { roleFromDemoCookie } from "@/lib/auth";
 
@@ -59,5 +61,7 @@ describe("fine-grained RBAC permissions", () => {
     expect(hasPermission(admin, "admin:view_audit")).toBe(true);
     expect(hasPermission(admin, "admin:manage_roles")).toBe(true);
     expect(hasPermission(admin, "document:create")).toBe(true);
+    expect(roleLabels.admin).toBe("系统管理员");
+    expect(permissionLabels["document:approve_final"]).toBe("终审审批");
   });
 });

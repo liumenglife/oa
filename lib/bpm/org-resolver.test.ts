@@ -23,13 +23,13 @@ const directory: OrgDirectorySnapshot = {
     { id: "p-ceo", name: "集团总裁", departmentId: "co-root", directManagerId: null, roleKeys: ["admin"], positionIds: [] },
     { id: "p-fin-1", name: "财务甲", departmentId: "dept-l1", directManagerId: "p-vp", roleKeys: ["finance_audit"], positionIds: ["pos-fin-audit"] },
     { id: "p-fin-2", name: "财务乙", departmentId: "dept-l1", directManagerId: "p-vp", roleKeys: ["finance_audit"], positionIds: ["pos-fin-audit"] },
-    { id: "p-admin", name: "行政管理员", departmentId: "co-root", directManagerId: null, roleKeys: ["admin"], positionIds: [] },
+    { id: "p-admin", name: "系统管理员", departmentId: "co-root", directManagerId: null, roleKeys: ["admin"], positionIds: [] },
   ],
   roles: [
     { id: "r-emp", key: "employee", name: "普通员工", description: null },
     { id: "r-mgr", key: "department_manager", name: "部门主管", description: null },
     { id: "r-fin", key: "finance_audit", name: "财务审核线", description: null },
-    { id: "r-admin", key: "admin", name: "行政/管理员", description: null },
+    { id: "r-admin", key: "admin", name: "系统管理员", description: null },
   ],
 };
 

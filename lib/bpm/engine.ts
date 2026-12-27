@@ -88,7 +88,7 @@ export function buildDefaultGeneralDocumentGraph(): BpmWorkflowGraph {
       {
         id: "final_review",
         type: "approval",
-        name: "行政/管理员终审",
+        name: "终审审批",
         position: { x: 580, y: 140 },
         approvalMode: "serial",
         assigneeRule: {
@@ -271,7 +271,7 @@ function buildPendingNotificationTitle(node: BpmGraphNode): string {
     return "部门主管审批待办";
   }
   if (node.id === "final_review") {
-    return "行政终审待办";
+    return "终审待办";
   }
   return `${node.name}待办`;
 }
@@ -793,7 +793,7 @@ export function completeApprovalTask(input: CompleteApprovalTaskInput): BpmTrans
       graphNode.id === "department_review" ? "部门审批已通过" : `${graphNode.name}已通过`;
     const progressBody =
       graphNode.id === "department_review" && outcome.documentStatus === "in_final_review"
-        ? `${context.title} 已通过部门审批，已流转至行政终审。`
+        ? `${context.title} 已通过部门审批，已流转至终审审批。`
         : `${context.title} 已通过「${graphNode.name}」，当前流转至「${outcome.currentStep}」。`;
     state.notifications.push({
       recipientId: context.creatorId,

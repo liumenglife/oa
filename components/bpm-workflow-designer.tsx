@@ -89,7 +89,7 @@ const OPERATOR_LABELS: Record<BpmConditionOperator, string> = {
 
 const EMPTY_STRATEGY_LABELS: Record<BpmEmptyAssigneeStrategy, string> = {
   error: "报错拦截提交",
-  fallback_admin: "自动回退给行政管理员",
+  fallback_admin: "自动回退给系统管理员",
   auto_skip: "自动跳过该节点",
 };
 

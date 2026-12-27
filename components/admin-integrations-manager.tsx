@@ -581,7 +581,7 @@ Content-Type: application/json
   "formData": { "amount": 65000 },
   "approvalSteps": [
     { "name": "部门主管审核", "approvalMode": "serial", "assigneeEmails": ["manager@example.com"] },
-    { "name": "行政终审", "approvalMode": "countersign", "assigneeEmails": ["admin@example.com"] }
+    { "name": "财务终审", "approvalMode": "countersign", "assigneeEmails": ["admin@example.com"] }
   ],
   "callbackUrl": "https://erp.company.com/api/oa-webhook",
   "attachments": [
