@@ -137,9 +137,10 @@ describe("attachment persistence service", () => {
 
   it("rejects oversized attachment uploads before storage upload", async () => {
     const testClient = client();
-    const file = new File([new Uint8Array(10 * 1024 * 1024 + 1)], "large.pdf", { type: "application/pdf" });
+    const file = new File(["oversized"], "large.pdf", { type: "application/pdf" });
+    Object.defineProperty(file, "size", { value: 100 * 1024 * 1024 + 1 });
 
-    await expect(uploadDocumentAttachment(testClient, "profile-1", "doc-1", file)).resolves.toEqual({ ok: false, error: "附件不能超过 10MB" });
+    await expect(uploadDocumentAttachment(testClient, "profile-1", "doc-1", file)).resolves.toEqual({ ok: false, error: "附件不能超过 100MB" });
 
     expect(testClient.bucket.upload).not.toHaveBeenCalled();
   });
