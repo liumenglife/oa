@@ -3054,16 +3054,17 @@ textarea {
   min-width: 96px;
 }
 
-.word-tool-btn {
+.word-tool-btn,
+.document-form .word-toolbar .word-tool-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 28px;
   height: 28px;
   padding: 0 0.48rem;
-  border: 1px solid transparent;
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: transparent;
+  background: var(--surface);
   color: var(--foreground);
   font-size: 0.78rem;
   font-weight: 500;
@@ -3071,28 +3072,33 @@ textarea {
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-.word-tool-btn:hover:not(:disabled) {
+.word-tool-btn:hover:not(:disabled),
+.document-form .word-toolbar .word-tool-btn:hover:not(:disabled) {
   background: var(--surface-subtle);
-  border-color: var(--line);
+  border-color: var(--line-strong);
+  color: var(--foreground);
 }
 
-.word-tool-btn.is-active {
+.word-tool-btn.is-active,
+.document-form .word-toolbar .word-tool-btn.is-active {
   background: var(--accent-soft);
   border-color: #93c5fd;
   color: var(--accent);
 }
 
-.word-tool-btn:disabled {
+.word-tool-btn:disabled,
+.document-form .word-toolbar .word-tool-btn:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-.word-color-btn {
+.word-color-btn,
+.document-form .word-toolbar .word-color-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 4px;
@@ -3100,8 +3106,16 @@ textarea {
   cursor: pointer;
 }
 
-.word-color-btn.is-active {
+.word-color-btn:hover,
+.document-form .word-toolbar .word-color-btn:hover {
+  background: var(--surface-subtle);
+  border-color: var(--line-strong);
+}
+
+.word-color-btn.is-active,
+.document-form .word-toolbar .word-color-btn.is-active {
   border-color: var(--accent);
+  background: var(--surface);
   box-shadow: 0 0 0 1px var(--accent);
 }
 
@@ -3122,12 +3136,29 @@ textarea {
 .word-paper-sheet {
   position: relative;
   width: 100%;
-  max-width: 760px;
+  max-width: 780px;
   min-height: 300px;
   background: #ffffff;
   border: 1px solid var(--line);
-  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.05);
+  box-shadow: 0 1px 4px rgba(24, 24, 27, 0.06);
   padding: 1.75rem 2.25rem;
+}
+
+.word-paper-sheet.is-red-header {
+  max-width: 820px;
+  min-height: 980px;
+  padding: 3rem 3.8rem 2.4rem;
+  display: flex;
+  flex-direction: column;
+  font-family: "FangSong", "STFangsong", "仿宋", "SimSun", "Songti SC", serif;
+  color: #18181b;
+  box-shadow: 0 2px 12px rgba(24, 24, 27, 0.07);
+}
+
+.word-paper-body-editor {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 280px;
 }
 
 .word-editor-placeholder {
@@ -3140,6 +3171,143 @@ textarea {
   font-family: "FangSong", "STFangsong", "仿宋", "SimSun", serif;
   font-size: 1rem;
   line-height: 1.9;
+}
+
+.word-editor-placeholder.is-official {
+  top: 0;
+  left: 0;
+  right: 0;
+  text-indent: 2em;
+  font-size: 1.125rem;
+  line-height: 1.95;
+}
+
+.word-paper-inline-input,
+.document-form .word-paper-inline-input {
+  width: 100%;
+  border: 1px dashed transparent;
+  border-radius: 3px;
+  background: transparent;
+  padding: 0.1rem 0.25rem;
+  margin: 0;
+  outline: none;
+  font-family: inherit;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.word-paper-inline-input:hover,
+.document-form .word-paper-inline-input:hover {
+  border-color: #d4d4d8;
+  background: rgba(250, 250, 250, 0.65);
+}
+
+.word-paper-inline-input:focus,
+.document-form .word-paper-inline-input:focus {
+  border-color: var(--accent);
+  background: #fafafa;
+  box-shadow: none;
+}
+
+.document-form .word-paper-inline-input.official-masthead-title {
+  color: #d91c1c;
+  font-family: "FZXiaoBiaoSong-B05S", "SimSun", "Songti SC", "STSong", serif;
+  font-size: 2.45rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  text-align: center;
+  line-height: 1.25;
+  padding-bottom: 0.85rem;
+}
+
+.document-form .word-paper-inline-input.is-docno {
+  text-align: right;
+  font-family: "FangSong", "STFangsong", "仿宋", "SimSun", serif;
+  font-size: 1.125rem;
+  color: #18181b;
+  font-variant-numeric: tabular-nums;
+}
+
+.document-form .word-paper-inline-input.official-doc-title {
+  font-family: "FZXiaoBiaoSong-B05S", "SimSun", "Songti SC", "STSong", serif;
+  font-size: 1.65rem;
+  font-weight: 700;
+  text-align: center;
+  color: #18181b;
+  margin: 0 0 1.35rem;
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+  min-height: 2.5rem;
+}
+
+.document-form .word-paper-inline-input.official-recipient {
+  font-family: "FangSong", "STFangsong", "仿宋", "SimSun", serif;
+  font-size: 1.125rem;
+  color: #18181b;
+  margin-bottom: 0.65rem;
+}
+
+.document-form .word-paper-inline-input.official-sign-org,
+.document-form .word-paper-inline-input.official-sign-date {
+  width: auto;
+  min-width: 180px;
+  text-align: center;
+  font-family: "FangSong", "STFangsong", "仿宋", "SimSun", serif;
+  font-size: 1.125rem;
+  color: #18181b;
+}
+
+.document-form .word-paper-inline-input.is-colophon-org {
+  width: auto;
+  min-width: 240px;
+  font-family: "FangSong", "STFangsong", "仿宋", "SimSun", serif;
+  font-size: 0.96875rem;
+  color: #18181b;
+}
+
+.word-paper-muted-hint {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.95rem;
+}
+
+.word-editor-prose.is-official {
+  font-family: "FangSong", "STFangsong", "仿宋", "SimSun", serif;
+  font-size: 1.125rem;
+  line-height: 1.95;
+  color: #18181b;
+}
+
+.word-editor-prose.is-official p {
+  text-indent: 2em;
+  text-align: justify;
+  margin: 0 0 0.35em;
+}
+
+.word-editor-prose.is-official p[style*="text-align: center"],
+.word-editor-prose.is-official p[style*="text-align: right"] {
+  text-indent: 0;
+}
+
+.word-editor-prose.is-official th,
+.word-editor-prose.is-official td {
+  border-color: #18181b;
+}
+
+.portal-editing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  padding: 0.65rem 0.95rem;
+  margin-bottom: 0.85rem;
+  color: var(--accent);
+  font-size: 0.84rem;
 }
 
 .word-editor-prose {

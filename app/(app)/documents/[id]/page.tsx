@@ -4,11 +4,10 @@ import { ApprovalPanel } from "@/components/approval-panel";
 import { AttachmentManager } from "@/components/attachment-manager";
 import { BpmReadonlyGraph } from "@/components/bpm-readonly-graph";
 import { DocumentCcPanel } from "@/components/document-cc-panel";
-import { FreeFlowDraftField } from "@/components/free-flow-draft-field";
+import { DraftEditForm } from "@/components/draft-edit-form";
 import { RemindButton } from "@/components/remind-button";
 import { RichTextViewer } from "@/components/rich-text-viewer";
 import { Sidebar } from "@/components/sidebar";
-import { WordRichEditor } from "@/components/word-rich-editor";
 import { WorkflowTrajectory } from "@/components/workflow-trajectory";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
@@ -16,14 +15,11 @@ import { extractFreeFlowFromGraph, publishCategoryLabels, publishScopeLabels } f
 import { saveDocumentDraftAction, submitDocumentDraftAction, withdrawSubmittedDocumentAction } from "@/lib/document-actions";
 import { requireAuthenticatedRole } from "@/lib/document-access";
 import { approvalDecisionLabel, documentUrgencyLabel, getDocumentDetail } from "@/lib/document-queries";
-import { urgencyLabels, type DocumentUrgency } from "@/lib/documents";
 import { roleLabels } from "@/lib/permissions";
 import { getPublishedArticleByDocumentId } from "@/lib/portal";
 import { unpublishArticleAction } from "@/lib/portal-actions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { loadOrgDirectory } from "@/lib/workflow-templates";
-
-const urgencyOptions = Object.entries(urgencyLabels) as [DocumentUrgency, string][];
 
 type DocumentDetailPageProps = {
   params: Promise<{ id: string }>;
@@ -81,31 +77,8 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
     redirect(`/documents/${id}`);
   };
 
-  const updateDraftFromDetailAction = async (formData: FormData) => {
-    "use server";
-
-    if (document.templateFields && document.templateFields.length > 0) {
-      const nextFormData: Record<string, unknown> = {};
-      for (const field of document.templateFields) {
-        const raw = formData.get(`field_${field.key}`);
-        if (typeof raw === "string" && raw.trim() !== "") {
-          if (field.type === "number") {
-            const parsed = Number(raw);
-            nextFormData[field.key] = Number.isFinite(parsed) ? parsed : raw.trim();
-          } else {
-            nextFormData[field.key] = raw.trim();
-          }
-        }
-      }
-      formData.set("formDataJson", JSON.stringify(nextFormData));
-    }
-
-    const result = await saveDocumentDraftAction(formData);
-    if (!result.ok) {
-      redirect(`/documents/${id}?error=${encodeURIComponent(result.error)}`);
-    }
-    redirect(`/documents/${id}?saved=updated`);
-  };
+  // 保留服务端 saveDocumentDraftAction 兜底能力
+  void saveDocumentDraftAction;
 
   const withdrawFromDetailAction = async (formData: FormData) => {
     "use server";
@@ -185,15 +158,29 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
                 查看正式发文页
               </Link>
               {role === "admin" ? (
-                <form action={unpublishFromDetailAction}>
-                  <input type="hidden" name="articleId" value={publishedArticle.id} />
-                  <input type="hidden" name="documentId" value={document.id} />
-                  <button type="submit" className="secondary-btn">
-                    下架撤回发布
-                  </button>
-                </form>
+                <>
+                  <Link className="secondary-btn" href={`/admin/publish?edit=${publishedArticle.id}`}>
+                    编辑修订
+                  </Link>
+                  <form action={unpublishFromDetailAction}>
+                    <input type="hidden" name="articleId" value={publishedArticle.id} />
+                    <input type="hidden" name="documentId" value={document.id} />
+                    <button type="submit" className="secondary-btn">
+                      下架撤回发布
+                    </button>
+                  </form>
+                </>
               ) : null}
             </div>
+          </div>
+        ) : publishedArticle && publishedArticle.status === "unpublished" && role === "admin" ? (
+          <div className="portal-editing-banner" role="status">
+            <span>
+              该公文已从企业门户下架，原文与套红要素已完整保留，可修订后一键重新发布。
+            </span>
+            <Link className="inline-action-btn" href={`/admin/publish?edit=${publishedArticle.id}`}>
+              编辑并重新发布
+            </Link>
           </div>
         ) : null}
         {params?.error && !document.canApprove ? (
@@ -233,99 +220,20 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
         {document.canSubmit ? (
           <section className="list-panel" aria-labelledby="edit-draft-title">
             <h2 id="edit-draft-title">编辑公文内容</h2>
-            <form className="document-form" action={updateDraftFromDetailAction}>
-              <input type="hidden" name="documentId" value={document.id} />
-              {document.templateKey ? (
-                <input type="hidden" name="templateKey" value={document.templateKey} />
-              ) : null}
-              <label>
-                <span>公文标题</span>
-                <input name="title" defaultValue={document.title} required />
-              </label>
-              {document.templateFields && document.templateFields.length > 0 ? (
-                <div className="composer-dynamic-fields">
-                  <h3>{document.templateName ?? "业务表单"} · 业务字段</h3>
-                  <div className="composer-field-grid">
-                    {document.templateFields.map((field) => {
-                      const rawValue = document.formData?.[field.key];
-                      const defaultVal =
-                        rawValue !== undefined && rawValue !== null ? String(rawValue) : "";
-                      return (
-                        <label
-                          key={field.key}
-                          className={field.type === "textarea" ? "composer-field-full" : undefined}
-                        >
-                          <span>
-                            {field.label}
-                            {field.required ? " *" : ""}
-                          </span>
-                          {field.type === "select" ? (
-                            <select
-                              name={`field_${field.key}`}
-                              defaultValue={defaultVal}
-                              required={field.required}
-                            >
-                              <option value="">请选择</option>
-                              {(field.options ?? []).map((opt) => (
-                                <option key={opt} value={opt}>
-                                  {opt}
-                                </option>
-                              ))}
-                            </select>
-                          ) : field.type === "textarea" ? (
-                            <textarea
-                              name={`field_${field.key}`}
-                              defaultValue={defaultVal}
-                              rows={3}
-                              required={field.required}
-                            />
-                          ) : (
-                            <input
-                              name={`field_${field.key}`}
-                              type={
-                                field.type === "number"
-                                  ? "number"
-                                  : field.type === "date"
-                                    ? "date"
-                                    : "text"
-                              }
-                              step={field.type === "number" ? "any" : undefined}
-                              defaultValue={defaultVal}
-                              placeholder={field.placeholder}
-                              required={field.required}
-                            />
-                          )}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-              <div className="editor-field-block">
-                <span className="editor-field-label">公文正文（Word 所见即所得）</span>
-                <WordRichEditor name="body" defaultValue={document.body} label="公文正文" required />
-              </div>
-              <label>
-                <span>紧急程度</span>
-                <select name="urgency" defaultValue={document.urgency}>
-                  {urgencyOptions.map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {isFreeFlowDraft && orgDirectoryForDraft && initialFreeFlowPlan ? (
-                <FreeFlowDraftField
-                  initialPlan={initialFreeFlowPlan}
-                  directory={orgDirectoryForDraft}
-                  creatorId={profileId}
-                />
-              ) : null}
-              <div className="form-actions">
-                <button type="submit">保存修改</button>
-              </div>
-            </form>
+            <DraftEditForm
+              documentId={document.id}
+              templateKey={document.templateKey}
+              templateName={document.templateName}
+              templateFields={document.templateFields}
+              initialTitle={document.title}
+              initialBody={document.body}
+              initialUrgency={document.urgency}
+              initialFormData={document.formData}
+              isFreeFlowDraft={isFreeFlowDraft}
+              initialFreeFlowPlan={initialFreeFlowPlan}
+              orgDirectory={orgDirectoryForDraft}
+              creatorId={profileId}
+            />
           </section>
         ) : (
           <>
