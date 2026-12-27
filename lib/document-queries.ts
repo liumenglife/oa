@@ -66,6 +66,7 @@ export type DocumentCcItem = {
 export type DocumentDetail = DocumentListItem & {
   creatorId?: string;
   currentTaskId: string | null;
+  currentTaskStepKey?: string | null;
   canApprove: boolean;
   canAddCc?: boolean;
   canRemind?: boolean;
@@ -525,6 +526,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
     (task) => task.assignee_id === profileId && task.task_status === "pending",
   );
   const currentTaskId = myPendingTask?.id ?? docRow.current_task_id ?? null;
+  const currentTaskStepKey = myPendingTask?.step_key ?? null;
   const baseItem = listItem(docRow, profileId);
 
   const canWithdraw = docRow.active_instance_id
@@ -560,6 +562,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
     canRemind,
     isUnreadCc,
     currentTaskId,
+    ...(currentTaskStepKey ? { currentTaskStepKey } : {}),
     canApprove: Boolean(myPendingTask) && docRow.status !== "draft" && docRow.status !== "withdrawn",
     attachments: attachments.map((attachment) => ({
       id: attachment.id,
