@@ -12,7 +12,8 @@
 
 - [OA MVP 用户需求](specifications/oa-mvp-user-requirements.md)
 - [OA MVP 设计规格](superpowers/specs/2026-05-03-oa-mvp-design.md)
-- [OA MVP 实施计划](superpowers/plans/2026-05-03-oa-mvp-implementation-plan.md)
+- [OA MVP 第 1 批实施计划](superpowers/plans/2026-05-03-oa-mvp-implementation-plan.md)
+- [OA MVP 第 2 批实施计划](superpowers/plans/2026-12-27-oa-batch2-implementation-plan.md)
 
 ## 开发指南
 
