@@ -170,6 +170,19 @@ export async function uploadDocumentAttachment(
   return { ok: true, attachmentId, documentId };
 }
 
+function normalizeBrowserDownloadUrl(signedUrl: string) {
+  try {
+    const parsed = new URL(signedUrl);
+    if (parsed.hostname === "host.docker.internal") {
+      parsed.hostname = "127.0.0.1";
+      return parsed.toString();
+    }
+    return signedUrl;
+  } catch {
+    return signedUrl;
+  }
+}
+
 export async function createAttachmentDownloadUrl(
   client: AttachmentPersistenceClient,
   actorProfileId: string,
@@ -203,5 +216,5 @@ export async function createAttachmentDownloadUrl(
     return { ok: false, error: signedUrlResult.error ? errorMessage(signedUrlResult.error) : "下载链接创建失败" };
   }
 
-  return { ok: true, url: signedUrlResult.data.signedUrl };
+  return { ok: true, url: normalizeBrowserDownloadUrl(signedUrlResult.data.signedUrl) };
 }

@@ -108,6 +108,7 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
         <ApprovalPanel document={document} error={params?.error} />
         <section className="attachment-placeholder" aria-labelledby="attachment-title">
           <strong id="attachment-title">附件</strong>
+          <p className="intro">支持 PDF、Word、Excel、PNG、JPG、TXT，单个文件不超过 10MB。</p>
           {params?.error ? <p className="form-error">{params.error}</p> : null}
           <form className="attachment-form" action={uploadAttachmentFormAction}>
             <input type="hidden" name="documentId" value={document.id} />

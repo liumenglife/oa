@@ -203,4 +203,17 @@ describe("attachment persistence service", () => {
 
     await expect(createAttachmentDownloadUrl(testClient, "profile-1", "att-1")).resolves.toEqual({ ok: false, error: "sign failed" });
   });
+
+  it("rewrites host.docker.internal signed download URLs to 127.0.0.1 for browser access", async () => {
+    const testClient = client({
+      bucket: storageBucket({
+        signedUrl: { data: { signedUrl: "http://host.docker.internal:54321/storage/v1/object/sign/oa-attachments/doc-1/file.txt?token=abc" }, error: null },
+      }),
+    });
+
+    await expect(createAttachmentDownloadUrl(testClient, "profile-1", "att-1")).resolves.toEqual({
+      ok: true,
+      url: "http://127.0.0.1:54321/storage/v1/object/sign/oa-attachments/doc-1/file.txt?token=abc",
+    });
+  });
 });
