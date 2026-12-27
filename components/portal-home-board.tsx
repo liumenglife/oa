@@ -129,7 +129,9 @@ export function PortalHomeBoard({
                 ) : (
                   <div className="portal-featured-banner">
                     <span className="portal-featured-banner-tag">
-                      {publishCategoryLabels[featuredArticle.category]}
+                      {featuredArticle.category === "red_header" && featuredArticle.headerOrgName
+                        ? featuredArticle.headerOrgName
+                        : publishCategoryLabels[featuredArticle.category]}
                     </span>
                     {featuredArticle.docNumber ? (
                       <small>{featuredArticle.docNumber}</small>
@@ -138,20 +140,34 @@ export function PortalHomeBoard({
                 )}
 
                 <div className="portal-featured-body">
-                  <div className="item-meta-row">
-                    {featuredArticle.isPinned ? (
-                      <span className="badge badge-danger">头条</span>
-                    ) : null}
-                    <span
-                      className={
-                        featuredArticle.category === "red_header"
-                          ? "badge badge-danger"
-                          : "badge badge-accent"
-                      }
-                    >
-                      {publishCategoryLabels[featuredArticle.category]}
-                    </span>
-                  </div>
+                  {(() => {
+                    const showCategoryBadge =
+                      Boolean(featuredArticle.coverImageUrl) ||
+                      (featuredArticle.category === "red_header" &&
+                        Boolean(featuredArticle.headerOrgName) &&
+                        featuredArticle.headerOrgName !== publishCategoryLabels.red_header);
+                    if (!featuredArticle.isPinned && !showCategoryBadge) {
+                      return null;
+                    }
+                    return (
+                      <div className="item-meta-row">
+                        {featuredArticle.isPinned ? (
+                          <span className="badge badge-danger">头条</span>
+                        ) : null}
+                        {showCategoryBadge ? (
+                          <span
+                            className={
+                              featuredArticle.category === "red_header"
+                                ? "badge badge-danger"
+                                : "badge badge-accent"
+                            }
+                          >
+                            {publishCategoryLabels[featuredArticle.category]}
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })()}
                   <h3>{featuredArticle.title}</h3>
                   {featuredArticle.summary ? <p>{featuredArticle.summary}</p> : null}
                   <div className="portal-featured-foot">
