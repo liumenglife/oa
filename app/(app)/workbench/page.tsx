@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Sidebar } from "@/components/sidebar";
-import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
 import { markNotificationReadAction } from "@/lib/document-actions";
-import { documentUrgencyLabel, listTodoApprovalTasks } from "@/lib/document-queries";
+import { listTodoApprovalTasks } from "@/lib/document-queries";
 import { extractNotificationDocumentTitle, formatNotification, listCurrentUserNotifications } from "@/lib/notifications";
 import { roleLabels } from "@/lib/permissions";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -90,40 +89,6 @@ export default async function WorkbenchPage() {
             </Link>
           ))}
         </div>
-        <section className="list-panel" aria-labelledby="workbench-todo-title">
-          <div className="attachment-header">
-            <h2 id="workbench-todo-title">待我审批</h2>
-            <Link className="text-action" href="/tasks/todo">
-              查看全部待办
-            </Link>
-          </div>
-          {todoTasks.length === 0 ? (
-            <p className="empty-state">当前暂无到达您节点、需要审批的公文。</p>
-          ) : (
-            <ul className="item-list">
-              {todoTasks.map((task) => (
-                <li key={task.id}>
-                  <strong>
-                    <Link className="item-title-link" href={`/documents/${task.documentId}`}>
-                      {task.title}
-                    </Link>
-                  </strong>
-                  <div className="item-meta-row">
-                    <span className="badge badge-accent">{task.currentStep}</span>
-                    <span className="badge badge-warning">{documentStatusLabels[task.status]}</span>
-                    <span className="badge badge-neutral">{documentUrgencyLabel(task.urgency)}</span>
-                  </div>
-                  <small>发起人：{task.creatorName} · 提交时间：{task.handledAt}</small>
-                  <div className="form-actions">
-                    <Link className="text-action" href={`/documents/${task.documentId}`}>
-                      查看详情并审批
-                    </Link>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
         <section className="list-panel" aria-labelledby="notice-title">
           <h2 id="notice-title">站内通知</h2>
           {notificationError ? <p className="form-error" role="alert">通知加载失败：{notificationError}</p> : null}
