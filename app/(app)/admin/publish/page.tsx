@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AdminShell } from "@/app/(app)/admin/_lib";
 import { PortalPublishEditor } from "@/components/portal-publish-editor";
+import { PortalPublishList } from "@/components/portal-publish-list";
 import { getCurrentSession } from "@/lib/auth";
-import { publishCategoryLabels, publishScopeLabels } from "@/lib/bpm/free-flow";
 import { buildOrgTree, flattenOrgTree } from "@/lib/org-tree";
+import { hasPermission } from "@/lib/permissions";
 import {
   getPublishedArticleDetail,
   listPublishedArticles,
@@ -23,7 +24,7 @@ export default async function AdminPublishPage({ searchParams }: AdminPublishPag
   if (!session.user) {
     redirect("/login");
   }
-  if (session.user.role !== "admin") {
+  if (!hasPermission(session.user, "portal:publish")) {
     notFound();
   }
 
@@ -87,96 +88,11 @@ export default async function AdminPublishPage({ searchParams }: AdminPublishPag
         editingArticle={editingArticle}
       />
 
-      <section className="list-panel" aria-labelledby="published-list-title">
-        <h2 id="published-list-title">已发布与历史内容管理（{articles.length}）</h2>
-        <ul className="item-list">
-          {articles.map((article) => {
-            const scopeSummary =
-              article.scopeType === "all"
-                ? publishScopeLabels.all
-                : `指定组织：${article.scopeDepartmentIds
-                    .map((id) => orgNameMap.get(id) ?? "组织")
-                    .join("、")}`;
-
-            return (
-              <li key={article.id}>
-                <div className="workflow-list-row">
-                  <div className="workflow-list-info">
-                    <strong>
-                      <Link className="item-title-link" href={`/portal/${article.id}`}>
-                        {article.title}
-                      </Link>
-                    </strong>
-                    <div className="item-meta-row">
-                      <span
-                        className={
-                          article.category === "red_header"
-                            ? "badge badge-danger"
-                            : "badge badge-accent"
-                        }
-                      >
-                        {publishCategoryLabels[article.category]}
-                      </span>
-                      {article.isPinned ? (
-                        <span className="badge badge-warning">置顶头条</span>
-                      ) : null}
-                      {article.docNumber ? (
-                        <span className="badge badge-neutral">{article.docNumber}</span>
-                      ) : null}
-                      <span className="badge badge-neutral">{scopeSummary}</span>
-                      <span
-                        className={
-                          article.status === "published"
-                            ? "badge badge-success"
-                            : "badge badge-neutral"
-                        }
-                      >
-                        {article.status === "published" ? "展示中" : "已下架"}
-                      </span>
-                    </div>
-                    <small>
-                      发布人：{article.publishedByName} · 发布时间：{article.publishedAt} · 阅读：{article.viewCount} 人
-                    </small>
-                  </div>
-
-                  <div className="workflow-list-actions">
-                    <Link className="text-action" href={`/portal/${article.id}`}>
-                      阅读页
-                    </Link>
-                    <Link
-                      className={
-                        article.status === "unpublished" ? "inline-action-btn" : "secondary-btn"
-                      }
-                      href={`/admin/publish?edit=${article.id}`}
-                    >
-                      {article.status === "unpublished" ? "编辑并重新发布" : "编辑修订"}
-                    </Link>
-                    {article.documentId ? (
-                      <Link className="text-action" href={`/documents/${article.documentId}`}>
-                        源审批单
-                      </Link>
-                    ) : null}
-                    {article.status === "published" ? (
-                      <form action={handleUnpublish}>
-                        <input type="hidden" name="articleId" value={article.id} />
-                        {article.documentId ? (
-                          <input type="hidden" name="documentId" value={article.documentId} />
-                        ) : null}
-                        <button type="submit" className="secondary-btn">
-                          下架
-                        </button>
-                      </form>
-                    ) : null}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-        {articles.length === 0 ? (
-          <p className="empty-state">暂无门户发布记录。</p>
-        ) : null}
-      </section>
+      <PortalPublishList
+        articles={articles}
+        orgNameMap={Object.fromEntries(orgNameMap)}
+        unpublishAction={handleUnpublish}
+      />
     </AdminShell>
   );
 }

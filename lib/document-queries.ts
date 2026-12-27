@@ -612,3 +612,36 @@ const decisionLabels: Record<string, string> = {
 export function approvalDecisionLabel(decision: string) {
   return decisionLabels[decision] ?? decision;
 }
+
+export async function loadDocumentTemplateMap(
+  client: DocumentQueryClient,
+  documentIds: string[],
+): Promise<Record<string, { key: string; name: string }>> {
+  const uniqueIds = Array.from(new Set(documentIds.filter(Boolean)));
+  if (uniqueIds.length === 0) {
+    return {};
+  }
+
+  try {
+    const rows = await readRows<{
+      id: string;
+      document_templates?: { key?: string | null; name?: string | null } | { key?: string | null; name?: string | null }[] | null;
+    }>(
+      query(client.from("documents"))
+        .select("id,document_templates(key,name)")
+        .in("id", uniqueIds),
+    );
+    const map: Record<string, { key: string; name: string }> = {};
+    for (const row of rows) {
+      const tpl = Array.isArray(row.document_templates)
+        ? row.document_templates[0]
+        : row.document_templates;
+      if (tpl?.key && tpl?.name) {
+        map[row.id] = { key: tpl.key, name: tpl.name };
+      }
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}

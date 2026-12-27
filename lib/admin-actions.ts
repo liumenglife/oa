@@ -19,6 +19,7 @@ import {
   type AdminMutationResult,
 } from "@/lib/admin";
 import type { OrgNodeType } from "@/lib/org-tree";
+import { hasPermission, type PermissionKey } from "@/lib/permissions";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 function formValue(formData: FormData, key: string) {
@@ -46,34 +47,71 @@ function parseSortOrder(value: string) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-async function requireAdmin(): Promise<AdminMutationResult | null> {
+type PermissionCheckResult =
+  | { ok: true; actorProfileId: string }
+  | { ok: false; denied: AdminMutationResult };
+
+async function requireAdminPermission(
+  permission: PermissionKey,
+): Promise<PermissionCheckResult> {
   const session = await getCurrentSession();
   if (!session.user) {
     redirect("/login");
   }
-  if (session.user.role !== "admin") {
-    return { ok: false, error: "无管理员权限" };
+  if (!hasPermission(session.user, permission)) {
+    return { ok: false, denied: { ok: false, error: "无管理员权限" } };
   }
-  return null;
+  return { ok: true, actorProfileId: session.user.id };
+}
+
+async function safeAppendAdminAudit(
+  client: unknown,
+  actorProfileId: string,
+  action: string,
+  details: Record<string, unknown>,
+) {
+  try {
+    const rpcClient = client as {
+      rpc?: (fn: string, args: Record<string, unknown>) => PromiseLike<unknown>;
+    };
+    if (typeof rpcClient?.rpc === "function") {
+      await rpcClient.rpc("append_audit_log", {
+        actor_profile_id: actorProfileId,
+        target_document_id: null,
+        event_action: action,
+        event_details: details,
+      });
+    }
+  } catch {
+    // 审计日志补记不阻塞主流程
+  }
 }
 
 export async function createDepartmentAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_org");
+  if (!check.ok) {
+    return check.denied;
   }
 
+  const client = await createSupabaseServerClient();
+  const name = formValue(formData, "name");
+  const parentId = formValue(formData, "parentId") || null;
   const orgTypeRaw = formValue(formData, "orgType");
   const managerId = formValue(formData, "managerId");
   const sortOrder = parseSortOrder(formValue(formData, "sortOrder"));
-  const result = await addDepartment(await createSupabaseServerClient(), {
-    name: formValue(formData, "name"),
-    parentId: formValue(formData, "parentId") || null,
+  const result = await addDepartment(client, {
+    name,
+    parentId,
     ...(orgTypeRaw ? { orgType: parseOrgType(orgTypeRaw) } : {}),
     ...(managerId ? { managerId } : {}),
     ...(sortOrder !== undefined ? { sortOrder } : {}),
   });
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.department_created", {
+      departmentId: result.departmentId ?? null,
+      name,
+      parentId,
+    });
     revalidatePath("/admin/organization");
     revalidatePath("/admin/users");
   }
@@ -81,20 +119,27 @@ export async function createDepartmentAction(formData: FormData): Promise<AdminM
 }
 
 export async function updateDepartmentAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_org");
+  if (!check.ok) {
+    return check.denied;
   }
 
-  const result = await updateDepartment(await createSupabaseServerClient(), {
-    departmentId: formValue(formData, "departmentId"),
-    name: formValue(formData, "name"),
+  const client = await createSupabaseServerClient();
+  const departmentId = formValue(formData, "departmentId");
+  const name = formValue(formData, "name");
+  const result = await updateDepartment(client, {
+    departmentId,
+    name,
     orgType: parseOrgType(formValue(formData, "orgType")),
     parentId: formValue(formData, "parentId") || null,
     managerId: formValue(formData, "managerId") || null,
     sortOrder: parseSortOrder(formValue(formData, "sortOrder")) ?? 0,
   });
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.department_updated", {
+      departmentId,
+      name,
+    });
     revalidatePath("/admin/organization");
     revalidatePath("/admin/users");
   }
@@ -102,13 +147,18 @@ export async function updateDepartmentAction(formData: FormData): Promise<AdminM
 }
 
 export async function deleteDepartmentAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_org");
+  if (!check.ok) {
+    return check.denied;
   }
 
-  const result = await deleteDepartment(await createSupabaseServerClient(), formValue(formData, "departmentId"));
+  const client = await createSupabaseServerClient();
+  const departmentId = formValue(formData, "departmentId");
+  const result = await deleteDepartment(client, departmentId);
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.department_deleted", {
+      departmentId,
+    });
     revalidatePath("/admin/organization");
     revalidatePath("/admin/users");
   }
@@ -116,36 +166,49 @@ export async function deleteDepartmentAction(formData: FormData): Promise<AdminM
 }
 
 export async function updateDepartmentManagerAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_org");
+  if (!check.ok) {
+    return check.denied;
   }
 
+  const client = await createSupabaseServerClient();
   const departmentId = formValue(formData, "departmentId");
   const managerId = formValue(formData, "managerId");
-  const result = await updateDepartmentManager(await createSupabaseServerClient(), {
+  const result = await updateDepartmentManager(client, {
     departmentId,
     managerId: managerId || null,
   });
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.department_updated", {
+      departmentId,
+      managerId: managerId || null,
+    });
     revalidatePath("/admin/organization");
   }
   return result;
 }
 
 export async function createPositionAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_org");
+  if (!check.ok) {
+    return check.denied;
   }
 
-  const result = await addPosition(await createSupabaseServerClient(), {
-    name: formValue(formData, "name"),
-    departmentId: formValue(formData, "departmentId"),
+  const client = await createSupabaseServerClient();
+  const name = formValue(formData, "name");
+  const departmentId = formValue(formData, "departmentId");
+  const result = await addPosition(client, {
+    name,
+    departmentId,
     parentPositionId: formValue(formData, "parentPositionId") || null,
     description: formValue(formData, "description"),
   });
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.position_created", {
+      positionId: result.positionId ?? null,
+      name,
+      departmentId,
+    });
     revalidatePath("/admin/organization");
     revalidatePath("/admin/users");
   }
@@ -153,13 +216,18 @@ export async function createPositionAction(formData: FormData): Promise<AdminMut
 }
 
 export async function deletePositionAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_org");
+  if (!check.ok) {
+    return check.denied;
   }
 
-  const result = await deletePosition(await createSupabaseServerClient(), formValue(formData, "positionId"));
+  const client = await createSupabaseServerClient();
+  const positionId = formValue(formData, "positionId");
+  const result = await deletePosition(client, positionId);
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.position_deleted", {
+      positionId,
+    });
     revalidatePath("/admin/organization");
     revalidatePath("/admin/users");
   }
@@ -167,9 +235,9 @@ export async function deletePositionAction(formData: FormData): Promise<AdminMut
 }
 
 export async function updateUserAssignmentAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_users");
+  if (!check.ok) {
+    return check.denied;
   }
 
   const client = await createSupabaseServerClient();
@@ -185,27 +253,39 @@ export async function updateUserAssignmentAction(formData: FormData): Promise<Ad
     return assignmentResult;
   }
 
+  await safeAppendAdminAudit(client, check.actorProfileId, "admin.user_updated", {
+    profileId,
+    departmentId: departmentId || null,
+    roleId,
+  });
   revalidatePath("/admin/users");
   return assignmentResult;
 }
 
 export async function updateAdminUserProfileAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_users");
+  if (!check.ok) {
+    return check.denied;
   }
 
+  const client = await createSupabaseServerClient();
+  const profileId = formValue(formData, "profileId");
   const statusRaw = formValue(formData, "status");
-  const result = await updateAdminUserProfile(await createSupabaseServerClient(), {
-    profileId: formValue(formData, "profileId"),
+  const status = statusRaw === "disabled" ? "disabled" : "active";
+  const result = await updateAdminUserProfile(client, {
+    profileId,
     name: formValue(formData, "name"),
     departmentId: formValue(formData, "departmentId") || null,
     directManagerId: formValue(formData, "directManagerId") || null,
-    status: statusRaw === "disabled" ? "disabled" : "active",
+    status,
     roleId: formValue(formData, "roleId"),
     positionIds: formValues(formData, "positionIds"),
   });
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.user_updated", {
+      profileId,
+      status,
+    });
     revalidatePath("/admin/users");
     revalidatePath("/admin/organization");
   }
@@ -213,25 +293,30 @@ export async function updateAdminUserProfileAction(formData: FormData): Promise<
 }
 
 export async function resetAdminUserPasswordAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_users");
+  if (!check.ok) {
+    return check.denied;
   }
 
-  const result = await resetAdminUserPassword(createSupabaseServiceRoleClient(), await createSupabaseServerClient(), {
-    profileId: formValue(formData, "profileId"),
+  const client = await createSupabaseServerClient();
+  const profileId = formValue(formData, "profileId");
+  const result = await resetAdminUserPassword(createSupabaseServiceRoleClient(), client, {
+    profileId,
     newPassword: formValue(formData, "newPassword"),
   });
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.user_password_reset", {
+      profileId,
+    });
     revalidatePath("/admin/users");
   }
   return result;
 }
 
 export async function createManagedUserAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_users");
+  if (!check.ok) {
+    return check.denied;
   }
 
   const email = formValue(formData, "email");
@@ -245,7 +330,8 @@ export async function createManagedUserAction(formData: FormData): Promise<Admin
     return { ok: false, error: "姓名、邮箱、初始密码和角色不能为空" };
   }
 
-  const result = await createAdminManagedUser(createSupabaseServiceRoleClient(), await createSupabaseServerClient(), {
+  const client = await createSupabaseServerClient();
+  const result = await createAdminManagedUser(createSupabaseServiceRoleClient(), client, {
     email,
     name,
     password,
@@ -255,6 +341,11 @@ export async function createManagedUserAction(formData: FormData): Promise<Admin
     ...(positionIds.length > 0 ? { positionIds } : {}),
   });
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.user_created", {
+      profileId: result.profileId ?? null,
+      name,
+      email,
+    });
     revalidatePath("/admin/users");
     revalidatePath("/admin/organization");
   }
@@ -262,17 +353,25 @@ export async function createManagedUserAction(formData: FormData): Promise<Admin
 }
 
 export async function createRoleAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_roles");
+  if (!check.ok) {
+    return check.denied;
   }
 
-  const result = await createCustomRole(await createSupabaseServerClient(), {
-    key: formValue(formData, "key"),
-    name: formValue(formData, "name"),
+  const client = await createSupabaseServerClient();
+  const key = formValue(formData, "key");
+  const name = formValue(formData, "name");
+  const result = await createCustomRole(client, {
+    key,
+    name,
     description: formValue(formData, "description"),
   });
   if (result.ok) {
+    await safeAppendAdminAudit(client, check.actorProfileId, "admin.role_created", {
+      roleId: result.roleId ?? null,
+      key,
+      name,
+    });
     revalidatePath("/admin/roles");
     revalidatePath("/admin/users");
   }
@@ -280,9 +379,9 @@ export async function createRoleAction(formData: FormData): Promise<AdminMutatio
 }
 
 export async function updateRolePermissionsAction(formData: FormData): Promise<AdminMutationResult> {
-  const denied = await requireAdmin();
-  if (denied) {
-    return denied;
+  const check = await requireAdminPermission("admin:manage_roles");
+  if (!check.ok) {
+    return check.denied;
   }
 
   const permissionIds = formValues(formData, "permissionIds");
@@ -291,7 +390,8 @@ export async function updateRolePermissionsAction(formData: FormData): Promise<A
     return { ok: false, error: "角色不能为空" };
   }
 
-  const result = await updateRolePermissions(await createSupabaseServerClient(), roleId, permissionIds);
+  const client = await createSupabaseServerClient();
+  const result = await updateRolePermissions(client, roleId, permissionIds);
   if (result.ok) {
     revalidatePath("/admin/roles");
   }

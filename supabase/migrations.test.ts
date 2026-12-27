@@ -486,4 +486,20 @@ describe("supabase migrations", () => {
     expect(sql).toContain("from public, authenticated, anon");
     expect(sql).toContain("to service_role");
   });
+
+  it("ships fine-grained RBAC permissions, RLS helpers and auth audit RPC in 0024 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260526_0024_audit_and_rbac_permissions.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("'admin:view_audit'");
+    expect(sql).toContain("'portal:publish'");
+    expect(sql).toContain("'admin:manage_workflows'");
+    expect(sql).toContain("'admin:manage_integrations'");
+    expect(sql).toContain("create or replace function public.current_user_has_permission");
+    expect(sql).toContain("create or replace function public.record_auth_audit_log");
+    expect(sql).toContain("audit viewers read all audit logs");
+    expect(sql).toContain("audit_logs_created_at_idx");
+  });
 });

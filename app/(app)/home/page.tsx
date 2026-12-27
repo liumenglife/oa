@@ -9,7 +9,7 @@ import {
   listMyDocuments,
   listTodoApprovalTasks,
 } from "@/lib/document-queries";
-import { roleLabels } from "@/lib/permissions";
+import { hasPermission, roleLabels } from "@/lib/permissions";
 import { listPublishedArticles } from "@/lib/portal";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -32,6 +32,8 @@ export default async function PortalHomePage() {
 
   const supabase = await createSupabaseServerClient();
   const profileId = session.user.id;
+  const canPublish = hasPermission(session.user, "portal:publish");
+  const canCreate = hasPermission(session.user, "document:create");
 
   const [articles, todoTasks, ccDocuments, doneTasks, myDocuments, draftDocuments] =
     await Promise.all([
@@ -61,14 +63,16 @@ export default async function PortalHomePage() {
             <Link className="secondary-btn" href="/workbench">
               切换工作台
             </Link>
-            <Link className="inline-action-btn" href="/documents/new">
-              + 起草公文
-            </Link>
+            {canCreate ? (
+              <Link className="inline-action-btn" href="/documents/new">
+                + 起草公文
+              </Link>
+            ) : null}
           </div>
         </header>
 
         <PortalHomeBoard
-          isAdmin={session.user.role === "admin"}
+          isAdmin={canPublish}
           articles={articles}
           todoTasks={todoTasks}
           ccDocuments={ccDocuments}

@@ -17,6 +17,7 @@ type AuthClient = {
     signOut: () => Promise<{ error: unknown }>;
   };
   from?: (table: string) => unknown;
+  rpc?: (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data?: unknown; error?: unknown }>;
 };
 
 export type LoginActionState = {
@@ -26,6 +27,23 @@ export type LoginActionState = {
 function formValue(formData: FormData, key: string) {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
+}
+
+async function safeRecordAuthAudit(
+  client: Pick<AuthClient, "rpc">,
+  eventAction: "auth.login" | "auth.logout",
+  eventDetails: Record<string, unknown> = {},
+) {
+  try {
+    if (typeof client.rpc === "function") {
+      await client.rpc("record_auth_audit_log", {
+        event_action: eventAction,
+        event_details: eventDetails,
+      });
+    }
+  } catch {
+    // 审计日志失败不阻塞用户正常登录或退出
+  }
 }
 
 export async function loginWithClient(formData: FormData, client: AuthClient): Promise<never> {
@@ -54,6 +72,8 @@ export async function loginWithClient(formData: FormData, client: AuthClient): P
     }
   }
 
+  await safeRecordAuthAudit(client, "auth.login", { method: "password" });
+
   revalidatePath("/", "layout");
   redirect("/home");
 }
@@ -70,7 +90,11 @@ export async function loginAction(formData: FormData): Promise<void> {
   }
 }
 
-export async function logoutWithClient(client: Pick<AuthClient, "auth">): Promise<never> {
+export async function logoutWithClient(
+  client: Pick<AuthClient, "auth"> & Partial<Pick<AuthClient, "rpc">>,
+): Promise<never> {
+  await safeRecordAuthAudit(client, "auth.logout", {});
+
   const { error } = await client.auth.signOut();
   if (error) {
     console.warn("auth.sign_out_failed", {

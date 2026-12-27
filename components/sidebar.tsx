@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { logoutAction } from "@/lib/auth-actions";
-import type { Role } from "@/lib/permissions";
-import { menusForRole, roleLabels } from "@/lib/permissions";
+import {
+  hasPermission,
+  menusForUser,
+  roleLabels,
+  type Role,
+} from "@/lib/permissions";
 
 export type SidebarUser = {
   name: string;
   email?: string;
   role: Role;
+  permissions?: string[];
 };
 
 type SidebarProps = {
@@ -16,9 +21,14 @@ type SidebarProps = {
 };
 
 export function Sidebar({ role, user, currentPath }: SidebarProps) {
-  const menus = menusForRole(role);
+  const effectiveSubject = {
+    role: user?.role ?? role,
+    ...(user?.permissions ? { permissions: user.permissions } : {}),
+  };
+  const menus = menusForUser(effectiveSubject);
   const coreMenus = menus.filter((item) => item.group === "core");
   const adminMenus = menus.filter((item) => item.group === "admin");
+  const canCreateDocument = hasPermission(effectiveSubject, "document:create");
   const displayName = user?.name || roleLabels[role];
   const displayRole = roleLabels[user?.role ?? role];
   const displayEmail = user?.email ?? "";
@@ -35,9 +45,11 @@ export function Sidebar({ role, user, currentPath }: SidebarProps) {
           </div>
         </div>
 
-        <Link className="sidebar-cta" href="/documents/new">
-          + 起草公文
-        </Link>
+        {canCreateDocument ? (
+          <Link className="sidebar-cta" href="/documents/new">
+            + 起草公文
+          </Link>
+        ) : null}
 
         <nav className="nav-list" aria-label="功能菜单">
           <span className="nav-group-label">核心办公</span>

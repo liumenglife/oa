@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { approveDocumentTask } from "@/lib/approval-persistence";
 import { getCurrentSession } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
 import { isRichTextEmpty, normalizeRichTextForStorage } from "@/lib/rich-text";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -62,8 +63,8 @@ async function requireAdminSession() {
   if (!session.user) {
     redirect("/login");
   }
-  if (session.user.role !== "admin") {
-    throw new Error("仅 OA 管理员可执行发布管理操作");
+  if (!hasPermission(session.user, "portal:publish")) {
+    throw new Error("缺少门户信息发布权限，无法执行发布管理操作");
   }
   return session.user;
 }

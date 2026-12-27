@@ -22,7 +22,7 @@ const savedMessages: Record<string, string> = {
 };
 
 export default async function AdminOrganizationPage({ searchParams }: AdminOrganizationPageProps) {
-  const [{ session, data }, params] = await Promise.all([loadAdminPageData(), searchParams]);
+  const [{ session, data }, params] = await Promise.all([loadAdminPageData("admin:manage_org"), searchParams]);
 
   async function createDepartment(formData: FormData) {
     "use server";

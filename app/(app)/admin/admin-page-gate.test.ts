@@ -60,4 +60,21 @@ describe("loadAdminPageData", () => {
     });
     expect(mockedDashboard).toHaveBeenCalledWith({});
   });
+
+  it("allows delegated non-admin users when they hold the required fine-grained permission", async () => {
+    const delegatedUser = {
+      id: "manager-2",
+      name: "授权主管",
+      email: "m2@example.com",
+      role: "manager" as const,
+      permissions: ["document:create", "admin:manage_org"],
+    };
+    mockedSession.mockResolvedValue({ user: delegatedUser });
+
+    await expect(loadAdminPageData("admin:manage_org")).resolves.toEqual({
+      session: { user: delegatedUser },
+      data: { departments: [], positions: [], profiles: [], roles: [], permissions: [] },
+    });
+    await expect(loadAdminPageData("admin:manage_roles")).rejects.toThrow("NOT_FOUND");
+  });
 });

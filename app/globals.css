@@ -3960,3 +3960,230 @@ textarea {
   line-height: 1.55;
   overflow-x: auto;
 }
+
+/* ==========================================================================
+   第 5 批：多维列表检索筛选栏、门户搜索框与审计日志中心
+   ========================================================================== */
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.list-filter-card {
+  margin-bottom: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 10px);
+  background: var(--surface, #ffffff);
+}
+
+.filter-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.filter-panel-head h2 {
+  margin: 0;
+}
+
+.filter-summary-note {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.filter-bar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.7rem 0.85rem;
+  align-items: end;
+}
+
+.filter-field {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--secondary);
+}
+
+.filter-field-wide {
+  grid-column: span 2;
+}
+
+@media (max-width: 720px) {
+  .filter-field-wide {
+    grid-column: span 1;
+  }
+}
+
+.filter-field input,
+.filter-field select {
+  width: 100%;
+  min-height: 2.2rem;
+  padding: 0.38rem 0.62rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: #18181b;
+  font-size: 0.84rem;
+}
+
+.filter-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.2rem;
+}
+
+.filter-hit-count {
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.portal-publish-filter {
+  margin-bottom: 1rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.portal-search-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.portal-search-box input {
+  width: 12.5rem;
+  padding: 0.34rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: #18181b;
+  font-size: 0.82rem;
+}
+
+.portal-search-clear {
+  padding: 0.28rem 0.52rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--secondary);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.audit-viewer-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.audit-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.audit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.audit-table th,
+.audit-table td {
+  text-align: left;
+  padding: 0.65rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.audit-table th {
+  background: var(--background);
+  color: var(--secondary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.audit-col-action {
+  padding-right: 1rem !important;
+  text-align: right !important;
+  white-space: nowrap;
+}
+
+.audit-time-cell {
+  white-space: nowrap;
+  color: var(--secondary);
+  font-size: 0.79rem;
+}
+
+.audit-action-cell {
+  display: grid;
+  gap: 0.2rem;
+  justify-items: start;
+}
+
+.audit-code-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.audit-actor-cell {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.audit-actor-cell small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.audit-summary-cell {
+  max-width: 24rem;
+  word-break: break-word;
+  color: #27272a;
+}
+
+.audit-muted {
+  color: var(--muted);
+}
+
+.audit-json-pre {
+  margin: 0.5rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: #fafafa;
+  color: #18181b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  overflow-x: auto;
+}
+
+.audit-detail-btn {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.audit-pagination {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.84rem;
+  color: var(--secondary);
+}
+
+.secondary-btn.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}

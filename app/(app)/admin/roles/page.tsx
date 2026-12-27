@@ -9,7 +9,7 @@ type AdminRolesPageProps = {
 };
 
 export default async function AdminRolesPage({ searchParams }: AdminRolesPageProps) {
-  const [{ session, data }, params] = await Promise.all([loadAdminPageData(), searchParams]);
+  const [{ session, data }, params] = await Promise.all([loadAdminPageData("admin:manage_roles"), searchParams]);
 
   async function createRole(formData: FormData) {
     "use server";

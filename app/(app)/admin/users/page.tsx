@@ -18,7 +18,7 @@ const savedMessages: Record<string, string> = {
 };
 
 export default async function AdminUsersPage({ searchParams }: AdminUsersPageProps) {
-  const [{ session, data }, params] = await Promise.all([loadAdminPageData(), searchParams]);
+  const [{ session, data }, params] = await Promise.all([loadAdminPageData("admin:manage_users"), searchParams]);
 
   async function createUser(formData: FormData) {
     "use server";
