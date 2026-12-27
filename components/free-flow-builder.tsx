@@ -393,6 +393,25 @@ export function FreeFlowBuilder({
                   ))}
                 </select>
               </label>
+
+              {value.publishConfig.category === "red_header" ? (
+                <label className="composer-field-full">
+                  <span>主送机关（红头文件选填）</span>
+                  <input
+                    value={value.publishConfig.recipientOrg ?? ""}
+                    onChange={(e) =>
+                      onChange({
+                        ...value,
+                        publishConfig: {
+                          ...value.publishConfig,
+                          recipientOrg: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="例如：各事业部、各部门（管理员在核定发布时可继续修改）"
+                  />
+                </label>
+              ) : null}
             </div>
 
             {value.publishConfig.scopeType === "departments" ? (

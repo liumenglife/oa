@@ -442,4 +442,21 @@ describe("supabase migrations", () => {
     expect(sql).toContain("admin_unpublish_article");
     expect(sql).toContain("record_article_view");
   });
+
+  it("ships GB/T 9704 red-header fields and upgraded publish RPCs in 0021 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260523_0021_red_header_doc_fields.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("add column if not exists header_org_name");
+    expect(sql).toContain("add column if not exists recipient_org");
+    expect(sql).toContain("add column if not exists sign_org_name");
+    expect(sql).toContain("add column if not exists issue_date");
+    expect(sql).toContain("add column if not exists print_org_name");
+    expect(sql).toContain("article_header_org_name text default ''");
+    expect(sql).toContain("article_print_org_name text default ''");
+    expect(sql).toContain("admin_upsert_published_article_for_document");
+    expect(sql).toContain("admin_quick_publish_article");
+  });
 });

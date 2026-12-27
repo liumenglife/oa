@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { FreeFlowBuilder } from "@/components/free-flow-builder";
+import { WordRichEditor } from "@/components/word-rich-editor";
 import { previewWorkflowRoute } from "@/lib/bpm/engine";
 import {
   compileFreeFlowToWorkflowGraph,
@@ -271,15 +272,15 @@ export function DocumentComposer({
             </div>
           ) : null}
 
-          <label>
-            <span>公文正文 / 事由说明</span>
-            <textarea
+          <div className="editor-field-block">
+            <span className="editor-field-label">公文正文 / 事由说明（Word 所见即所得）</span>
+            <WordRichEditor
               name="body"
-              placeholder="填写背景、申请事项、依据及期望审批意见"
-              rows={8}
+              label="公文正文 / 事由说明"
+              placeholder="在此撰写公文正文或申请事由，支持字体字号、公文红字、首行缩进两字与 Word 表格排版"
               required
             />
-          </label>
+          </div>
 
           <label>
             <span>紧急程度</span>

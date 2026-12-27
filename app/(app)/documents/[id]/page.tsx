@@ -6,7 +6,9 @@ import { BpmReadonlyGraph } from "@/components/bpm-readonly-graph";
 import { DocumentCcPanel } from "@/components/document-cc-panel";
 import { FreeFlowDraftField } from "@/components/free-flow-draft-field";
 import { RemindButton } from "@/components/remind-button";
+import { RichTextViewer } from "@/components/rich-text-viewer";
 import { Sidebar } from "@/components/sidebar";
+import { WordRichEditor } from "@/components/word-rich-editor";
 import { WorkflowTrajectory } from "@/components/workflow-trajectory";
 import { documentStatusLabels } from "@/lib/approval";
 import { getCurrentSession } from "@/lib/auth";
@@ -299,10 +301,10 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
                   </div>
                 </div>
               ) : null}
-              <label>
-                <span>公文正文</span>
-                <textarea name="body" defaultValue={document.body} rows={8} required />
-              </label>
+              <div className="editor-field-block">
+                <span className="editor-field-label">公文正文（Word 所见即所得）</span>
+                <WordRichEditor name="body" defaultValue={document.body} label="公文正文" required />
+              </div>
               <label>
                 <span>紧急程度</span>
                 <select name="urgency" defaultValue={document.urgency}>
@@ -346,7 +348,9 @@ export default async function DocumentDetailPage({ params: routeParams, searchPa
                 </dl>
               </section>
             ) : null}
-            <article className="document-body">{document.body}</article>
+            <article className="document-body">
+              <RichTextViewer content={document.body} />
+            </article>
           </>
         )}
         <ApprovalPanel document={document} error={params?.error} />
