@@ -27,4 +27,12 @@ describe("DocumentDetailPage", () => {
     expect(pageSource).toContain("AttachmentManager");
     expect(pageSource).toContain("initialAttachments={document.attachments}");
   });
+
+  it("allows editing draft content and withdrawing from the detail page", async () => {
+    const pageSource = await readFile(pagePath, "utf8");
+
+    expect(pageSource).toContain("saveDocumentDraftAction");
+    expect(pageSource).toContain("withdrawSubmittedDocumentAction");
+    expect(pageSource).toContain("编辑公文内容");
+  });
 });

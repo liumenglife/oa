@@ -3,7 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentSession } from "@/lib/auth";
-import { addDepartment, createAdminManagedUser, updateRolePermissions, updateUserAssignment, type AdminMutationResult } from "@/lib/admin";
+import {
+  addDepartment,
+  createAdminManagedUser,
+  updateDepartmentManager,
+  updateRolePermissions,
+  updateUserAssignment,
+  type AdminMutationResult,
+} from "@/lib/admin";
 import { createSupabaseServerClient, createSupabaseServiceRoleClient } from "@/lib/supabase/server";
 
 function formValue(formData: FormData, key: string) {
@@ -32,9 +39,29 @@ export async function createDepartmentAction(formData: FormData): Promise<AdminM
     return denied;
   }
 
+  const managerId = formValue(formData, "managerId");
   const result = await addDepartment(await createSupabaseServerClient(), {
     name: formValue(formData, "name"),
     parentId: formValue(formData, "parentId") || null,
+    ...(managerId ? { managerId } : {}),
+  });
+  if (result.ok) {
+    revalidatePath("/admin/organization");
+  }
+  return result;
+}
+
+export async function updateDepartmentManagerAction(formData: FormData): Promise<AdminMutationResult> {
+  const denied = await requireAdmin();
+  if (denied) {
+    return denied;
+  }
+
+  const departmentId = formValue(formData, "departmentId");
+  const managerId = formValue(formData, "managerId");
+  const result = await updateDepartmentManager(await createSupabaseServerClient(), {
+    departmentId,
+    managerId: managerId || null,
   });
   if (result.ok) {
     revalidatePath("/admin/organization");

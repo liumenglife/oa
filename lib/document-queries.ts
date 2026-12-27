@@ -26,6 +26,7 @@ export type DocumentDetail = DocumentListItem & {
   canApprove: boolean;
   attachments: DocumentAttachmentItem[];
   history: {
+    id: string;
     actor: string;
     action: string;
     comment: string;
@@ -131,7 +132,8 @@ function formatDate(value: string | null) {
   return value ? value.replace("T", " ").slice(0, 16) : "未处理";
 }
 
-function listItem(row: DocumentRow): DocumentListItem {
+function listItem(row: DocumentRow, profileId?: string): DocumentListItem {
+  const isCreator = !profileId || row.creator_id === profileId;
   return {
     id: row.id,
     title: row.title,
@@ -141,8 +143,8 @@ function listItem(row: DocumentRow): DocumentListItem {
     creatorName: profileName(row),
     currentStep: row.current_step ?? documentStatusLabels[row.status],
     updatedAt: formatDate(row.updated_at),
-    canSubmit: row.status === "draft" || row.status === "withdrawn",
-    canWithdraw: row.status === "in_department_review",
+    canSubmit: isCreator && (row.status === "draft" || row.status === "withdrawn"),
+    canWithdraw: isCreator && row.status === "in_department_review",
   };
 }
 
@@ -181,7 +183,7 @@ export async function listDraftDocuments(client: DocumentQueryClient, profileId:
       .order("updated_at", { ascending: false }),
   );
 
-  return rows.map(listItem);
+  return rows.map((row) => listItem(row, profileId));
 }
 
 export async function listMyDocuments(client: DocumentQueryClient, profileId: string) {
@@ -192,7 +194,7 @@ export async function listMyDocuments(client: DocumentQueryClient, profileId: st
       .order("updated_at", { ascending: false }),
   );
 
-  return rows.map(listItem);
+  return rows.map((row) => listItem(row, profileId));
 }
 
 export async function listTodoApprovalTasks(client: DocumentQueryClient, profileId: string) {
@@ -241,7 +243,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
   const currentTaskId = (result.data as DocumentRow).current_task_id ?? null;
 
   return {
-    ...listItem(result.data as DocumentRow),
+    ...listItem(result.data as DocumentRow, profileId),
     currentTaskId,
     canApprove: tasks.some((task) => task.id === currentTaskId && task.assignee_id === profileId && task.task_status === "pending"),
     attachments: attachments.map((attachment) => ({
@@ -251,6 +253,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
       sizeBytes: typeof attachment.size_bytes === "number" ? attachment.size_bytes : 0,
     })),
     history: tasks.map((task) => ({
+      id: task.id,
       actor: profileName(task),
       action: task.decision ?? task.task_status,
       comment: task.comment ?? "",

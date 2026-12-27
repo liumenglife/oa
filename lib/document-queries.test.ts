@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { listDoneApprovalTasks, listDraftDocuments, listMyDocuments, listTodoApprovalTasks } from "@/lib/document-queries";
+import { getDocumentDetail, listDoneApprovalTasks, listDraftDocuments, listMyDocuments, listTodoApprovalTasks } from "@/lib/document-queries";
 
 type Row = Record<string, unknown>;
 
@@ -143,5 +143,63 @@ describe("document queries", () => {
       "id,document_id,step_key,task_status,decision,acted_at,documents!approval_tasks_document_id_fkey(id,title,urgency,status,current_step,profiles(name))",
     );
     expect(tasks.in).toHaveBeenCalledWith("task_status", ["approved", "rejected"]);
+  });
+
+  it("denies submit and withdraw flags when a non-creator views a draft or rejected document", async () => {
+    const docRow = {
+      id: "doc-1",
+      title: "被驳回的请示",
+      body: "正文",
+      urgency: "urgent",
+      status: "draft",
+      current_step: "起草中",
+      current_task_id: null,
+      updated_at: "2026-05-04T09:00:00+00:00",
+      creator_id: "profile-employee",
+      profiles: { name: "普通员工" },
+    };
+    const taskRows = [
+      {
+        id: "task-1",
+        assignee_id: "profile-manager",
+        step_key: "department_review",
+        task_status: "rejected",
+        decision: "rejected",
+        comment: "请补充预算说明",
+        acted_at: "2026-05-04T09:00:00+00:00",
+        profiles: { name: "部门主管" },
+      },
+    ];
+    const docQuery = {
+      select: vi.fn(() => docQuery),
+      eq: vi.fn(() => docQuery),
+      maybeSingle: vi.fn().mockResolvedValue({ data: docRow, error: null }),
+    };
+    const attachmentsQuery = tableQuery([]);
+    const tasksQuery = tableQuery(taskRows);
+    const client = {
+      from: vi.fn((table: string) => {
+        if (table === "documents") return docQuery;
+        if (table === "attachments") return attachmentsQuery;
+        return tasksQuery;
+      }),
+    };
+
+    const managerView = await getDocumentDetail(client, "doc-1", "profile-manager");
+    expect(managerView?.canSubmit).toBe(false);
+    expect(managerView?.canWithdraw).toBe(false);
+    expect(managerView?.history).toEqual([
+      {
+        id: "task-1",
+        actor: "部门主管",
+        action: "rejected",
+        comment: "请补充预算说明",
+        actedAt: "2026-05-04 09:00",
+      },
+    ]);
+
+    const creatorView = await getDocumentDetail(client, "doc-1", "profile-employee");
+    expect(creatorView?.canSubmit).toBe(true);
+    expect(creatorView?.canWithdraw).toBe(false);
   });
 });
