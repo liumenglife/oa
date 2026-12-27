@@ -14,10 +14,17 @@ export type DocumentListItem = {
   canWithdraw: boolean;
 };
 
+export type DocumentAttachmentItem = {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+};
+
 export type DocumentDetail = DocumentListItem & {
   currentTaskId: string | null;
   canApprove: boolean;
-  attachments: { id: string; fileName: string }[];
+  attachments: DocumentAttachmentItem[];
   history: {
     actor: string;
     action: string;
@@ -84,6 +91,8 @@ type ApprovalTaskListRow = {
 type AttachmentRow = {
   id: string;
   file_name: string;
+  content_type?: string | null;
+  size_bytes?: number | null;
 };
 
 type QueryResult<T> = PromiseLike<{ data: T | null; error: unknown }>;
@@ -224,7 +233,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
   }
 
   const [attachments, tasks] = await Promise.all([
-    readRows<AttachmentRow>(query(client.from("attachments")).select("id,file_name").eq("document_id", documentId).order("created_at", { ascending: true })),
+    readRows<AttachmentRow>(query(client.from("attachments")).select("id,file_name,content_type,size_bytes").eq("document_id", documentId).order("created_at", { ascending: true })),
     readRows<ApprovalTaskRow>(query(client.from("approval_tasks")).select("id,assignee_id,step_key,task_status,decision,comment,acted_at,profiles(name)").eq("document_id", documentId).order("created_at", { ascending: true })),
   ]);
   const currentTaskId = (result.data as DocumentRow).current_task_id ?? null;
@@ -233,7 +242,12 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
     ...listItem(result.data as DocumentRow),
     currentTaskId,
     canApprove: tasks.some((task) => task.id === currentTaskId && task.assignee_id === profileId && task.task_status === "pending"),
-    attachments: attachments.map((attachment) => ({ id: attachment.id, fileName: attachment.file_name })),
+    attachments: attachments.map((attachment) => ({
+      id: attachment.id,
+      fileName: attachment.file_name,
+      contentType: attachment.content_type ?? "application/octet-stream",
+      sizeBytes: typeof attachment.size_bytes === "number" ? attachment.size_bytes : 0,
+    })),
     history: tasks.map((task) => ({
       actor: profileName(task),
       action: task.decision ?? task.task_status,
