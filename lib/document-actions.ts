@@ -10,7 +10,12 @@ import {
   type AttachmentDownloadResult,
   type AttachmentMutationResult,
 } from "@/lib/attachment-persistence";
-import { approveDocumentTask, rejectDocumentTask } from "@/lib/approval-persistence";
+import {
+  approveDocumentTask,
+  rejectDocumentTask,
+  returnDocumentTask,
+  transferDocumentTask,
+} from "@/lib/approval-persistence";
 import { getCurrentSession } from "@/lib/auth";
 import { markNotificationRead } from "@/lib/notifications";
 import { saveDocumentDraft, submitDocumentDraft, withdrawSubmittedDocument, type DocumentMutationResult } from "@/lib/document-persistence";
@@ -126,6 +131,40 @@ export async function approveDocumentTaskAction(formData: FormData): Promise<Doc
 export async function rejectDocumentTaskAction(formData: FormData): Promise<DocumentMutationResult> {
   const profileId = await requireProfileId();
   const result = await rejectDocumentTask(await createSupabaseServerClient(), profileId, formValue(formData, "taskId"), formValue(formData, "comment"));
+
+  if (result.ok) {
+    revalidateApprovalViews(result.documentId);
+  }
+  return result;
+}
+
+export async function transferDocumentTaskAction(formData: FormData): Promise<DocumentMutationResult> {
+  const profileId = await requireProfileId();
+  const result = await transferDocumentTask(
+    await createSupabaseServerClient(),
+    profileId,
+    formValue(formData, "taskId"),
+    formValue(formData, "newAssigneeId"),
+    formValue(formData, "comment"),
+  );
+
+  if (result.ok) {
+    revalidateApprovalViews(result.documentId);
+  }
+  return result;
+}
+
+export async function returnDocumentTaskAction(formData: FormData): Promise<DocumentMutationResult> {
+  const profileId = await requireProfileId();
+  const targetNodeId = formValue(formData, "targetNodeId") || "start";
+  const comment = formValue(formData, "comment");
+  const result = await returnDocumentTask(
+    await createSupabaseServerClient(),
+    profileId,
+    formValue(formData, "taskId"),
+    targetNodeId,
+    comment,
+  );
 
   if (result.ok) {
     revalidateApprovalViews(result.documentId);

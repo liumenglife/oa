@@ -52,7 +52,15 @@ export default async function DoneTasksPage() {
                 <span className="badge badge-accent">{item.currentStep}</span>
                 <span className="badge badge-neutral">{documentStatusLabels[item.status]}</span>
                 <span className="badge badge-neutral">{documentUrgencyLabel(item.urgency)}</span>
-                <span className={item.decision === "rejected" ? "badge badge-danger" : "badge badge-success"}>
+                <span
+                  className={
+                    item.decision === "rejected" || item.decision === "returned"
+                      ? "badge badge-danger"
+                      : item.decision === "transferred"
+                        ? "badge badge-neutral"
+                        : "badge badge-success"
+                  }
+                >
                   {approvalDecisionLabel(item.decision)}
                 </span>
               </div>

@@ -26,11 +26,17 @@ export type DocumentAttachmentItem = {
 export type WorkflowTrajectoryTaskItem = {
   id: string;
   assigneeName: string;
+  delegatedFromName?: string;
   sequenceNo: number;
   status: string;
   decision: string | null;
   comment: string;
   actedAt: string;
+};
+
+export type ReturnableWorkflowNode = {
+  nodeId: string;
+  nodeName: string;
 };
 
 export type WorkflowTrajectoryNode = {
@@ -48,6 +54,7 @@ export type WorkflowTrajectoryNode = {
 };
 
 export type DocumentDetail = DocumentListItem & {
+  creatorId?: string;
   currentTaskId: string | null;
   canApprove: boolean;
   attachments: DocumentAttachmentItem[];
@@ -57,6 +64,7 @@ export type DocumentDetail = DocumentListItem & {
   formData?: Record<string, unknown>;
   workflowGraph?: BpmWorkflowGraph;
   workflowNodes?: WorkflowTrajectoryNode[];
+  returnableNodes?: ReturnableWorkflowNode[];
   history: {
     id: string;
     actor: string;
@@ -110,11 +118,13 @@ type ApprovalTaskRow = {
   step_name?: string | null;
   node_run_id?: string | null;
   sequence_no?: number | null;
+  delegated_from_id?: string | null;
   task_status: string;
   decision: string | null;
   comment: string | null;
   acted_at: string | null;
   profiles?: { name?: string } | { name?: string }[] | null;
+  delegated_from?: { name?: string } | { name?: string }[] | null;
 };
 
 type WorkflowNodeRunRow = {
@@ -287,7 +297,7 @@ export async function listDoneApprovalTasks(client: DocumentQueryClient, profile
     query(client.from("approval_tasks"))
       .select("id,document_id,step_key,task_status,decision,acted_at,documents!approval_tasks_document_id_fkey(id,title,urgency,status,current_step,profiles(name))")
       .eq("assignee_id", profileId)
-      .in("task_status", ["approved", "rejected"])
+      .in("task_status", ["approved", "rejected", "returned", "transferred"])
       .order("acted_at", { ascending: false }),
   );
 
@@ -362,10 +372,11 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
 
   const [attachments, tasks] = await Promise.all([
     readRows<AttachmentRow>(query(client.from("attachments")).select("id,file_name,content_type,size_bytes").eq("document_id", documentId).order("created_at", { ascending: true })),
-    readRows<ApprovalTaskRow>(query(client.from("approval_tasks")).select("id,assignee_id,step_key,step_name,node_run_id,sequence_no,task_status,decision,comment,acted_at,profiles!approval_tasks_assignee_id_fkey(name)").eq("document_id", documentId).order("created_at", { ascending: true })),
+    readRows<ApprovalTaskRow>(query(client.from("approval_tasks")).select("id,assignee_id,step_key,step_name,node_run_id,sequence_no,delegated_from_id,task_status,decision,comment,acted_at,profiles!approval_tasks_assignee_id_fkey(name),delegated_from:profiles!approval_tasks_delegated_from_id_fkey(name)").eq("document_id", documentId).order("created_at", { ascending: true })),
   ]);
 
   let workflowNodes: WorkflowTrajectoryNode[] | undefined;
+  let returnableNodes: ReturnableWorkflowNode[] | undefined;
   let instanceHasHandledTask = false;
 
   if (docRow.active_instance_id) {
@@ -409,9 +420,13 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
         continue;
       }
       const list = tasksByRunId.get(task.node_run_id) ?? [];
+      const delegatedProfile = Array.isArray(task.delegated_from)
+        ? task.delegated_from[0]
+        : task.delegated_from;
       list.push({
         id: task.id,
         assigneeName: profileName(task),
+        ...(delegatedProfile?.name ? { delegatedFromName: delegatedProfile.name } : {}),
         sequenceNo: task.sequence_no ?? 1,
         status: task.task_status,
         decision: task.decision,
@@ -444,6 +459,23 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
       ccRecipientNames: ccNamesByRunId.get(nr.id) ?? [],
       tasks: (tasksByRunId.get(nr.id) ?? []).sort((a, b) => a.sequenceNo - b.sequenceNo),
     }));
+
+    const activeApprovalNodeIds = new Set(
+      nodeRuns.filter((nr) => nr.node_type === "approval" && nr.status === "active").map((nr) => nr.node_id),
+    );
+    const seenReturnable = new Set<string>();
+    returnableNodes = [];
+    for (const nr of nodeRuns) {
+      if (
+        nr.node_type === "approval" &&
+        nr.status === "completed" &&
+        !activeApprovalNodeIds.has(nr.node_id) &&
+        !seenReturnable.has(nr.node_id)
+      ) {
+        seenReturnable.add(nr.node_id);
+        returnableNodes.push({ nodeId: nr.node_id, nodeName: nr.node_name });
+      }
+    }
   }
 
   const myPendingTask = tasks.find(
@@ -462,6 +494,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
 
   return {
     ...baseItem,
+    creatorId: docRow.creator_id,
     canWithdraw,
     currentTaskId,
     canApprove: Boolean(myPendingTask) && docRow.status !== "draft" && docRow.status !== "withdrawn",
@@ -479,6 +512,7 @@ export async function getDocumentDetail(client: DocumentQueryClient, documentId:
       : {}),
     ...(workflowGraph ? { workflowGraph } : {}),
     ...(workflowNodes ? { workflowNodes } : {}),
+    ...(returnableNodes && returnableNodes.length > 0 ? { returnableNodes } : {}),
     history: tasks.map((task) => ({
       id: task.id,
       actor: profileName(task),

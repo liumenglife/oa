@@ -117,5 +117,19 @@ describe("notifications service", () => {
         body: "关于采购的请示 已抄送给您，可前往查看详情。",
       }),
     ).toBe("关于采购的请示");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "审批转办待办",
+        body: "关于采购的请示 已由 部门主管 转办给您处理。",
+      }),
+    ).toBe("关于采购的请示");
+
+    expect(
+      extractNotificationDocumentTitle({
+        title: "退回重审待办",
+        body: "关于采购的请示 已退回至「部门主管审批」，需重新审批。",
+      }),
+    ).toBe("关于采购的请示");
   });
 });

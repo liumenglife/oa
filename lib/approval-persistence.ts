@@ -1,4 +1,9 @@
-import { approveBpmTask, rejectBpmTaskToDraft } from "@/lib/bpm/runtime";
+import {
+  approveBpmTask,
+  rejectBpmTaskToDraft,
+  returnBpmTaskToNode,
+  transferBpmTask,
+} from "@/lib/bpm/runtime";
 
 export type ApprovalMutationResult = { ok: true; documentId: string } | { ok: false; error: string };
 
@@ -94,4 +99,54 @@ export async function rejectDocumentTask(
     task_id: taskId,
     comment: normalizedComment,
   });
+}
+
+export async function transferDocumentTask(
+  client: ApprovalPersistenceClient,
+  actorProfileId: string,
+  taskId: string,
+  newAssigneeId: string,
+  comment?: string,
+): Promise<ApprovalMutationResult> {
+  if (!taskId) {
+    return { ok: false, error: "审批任务不能为空" };
+  }
+  if (!newAssigneeId) {
+    return { ok: false, error: "请选择转办接收人" };
+  }
+
+  return transferBpmTask(client, actorProfileId, taskId, newAssigneeId, comment);
+}
+
+export async function returnDocumentTask(
+  client: ApprovalPersistenceClient,
+  actorProfileId: string,
+  taskId: string,
+  targetNodeId: string,
+  comment: string,
+): Promise<ApprovalMutationResult> {
+  const normalizedComment = comment.trim();
+  const normalizedTarget = targetNodeId.trim() || "start";
+  if (!taskId) {
+    return { ok: false, error: "审批任务不能为空" };
+  }
+  if (!normalizedComment) {
+    return { ok: false, error: "退回意见不能为空" };
+  }
+
+  if (normalizedTarget === "start") {
+    return rejectDocumentTask(client, actorProfileId, taskId, normalizedComment);
+  }
+
+  const result = await returnBpmTaskToNode(
+    client,
+    actorProfileId,
+    taskId,
+    normalizedTarget,
+    normalizedComment,
+  );
+  if ("fallbackLegacy" in result) {
+    return { ok: false, error: "当前单据仅支持退回起草节点" };
+  }
+  return result;
 }
