@@ -191,6 +191,77 @@ describe("resolveSessionFromSupabaseUser", () => {
     });
     consoleWarn.mockRestore();
   });
+
+  it("停用账号在会话解析阶段被直接拒绝", async () => {
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await expect(
+      resolveSessionFromSupabaseUser(
+        { id: "00000000-0000-0000-0000-000000000009", email: "disabled@example.com" },
+        async () => ({
+          data: {
+            id: "20000000-0000-0000-0000-000000000009",
+            name: "已停用员工",
+            email: "disabled@example.com",
+            status: "disabled",
+            profile_roles: [{ roles: { key: "employee" } }],
+          },
+          error: null,
+        }),
+      ),
+    ).resolves.toEqual({ user: null });
+
+    expect(consoleWarn).toHaveBeenCalledWith("auth.profile_lookup_failed", {
+      reason: "account_disabled",
+      userId: "00000000-0000-0000-0000-000000000009",
+    });
+    consoleWarn.mockRestore();
+  });
+
+  it("自定义业务角色线账号可作为普通办公身份正常登录", async () => {
+    await expect(
+      resolveSessionFromSupabaseUser(
+        { id: "00000000-0000-0000-0000-000000000010", email: "finance@example.com" },
+        async () => ({
+          data: {
+            id: "20000000-0000-0000-0000-000000000010",
+            name: "财务专员",
+            email: "finance@example.com",
+            status: "active",
+            profile_roles: [{ roles: { key: "finance" } }],
+          },
+          error: null,
+        }),
+      ),
+    ).resolves.toEqual({
+      user: {
+        id: "20000000-0000-0000-0000-000000000010",
+        name: "财务专员",
+        email: "finance@example.com",
+        role: "employee",
+      },
+    });
+  });
+
+  it("登录阶段检测到停用账号时立即登出并返回停用提示", async () => {
+    const signInWithPassword = vi.fn().mockResolvedValue({ data: { user: { id: "u-disabled" } }, error: null });
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const from = vi.fn(() => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: { status: "disabled" }, error: null }),
+        }),
+      }),
+    }));
+    const formData = new FormData();
+    formData.set("email", "disabled@example.com");
+    formData.set("password", "oa-mvp-password");
+
+    await expect(loginWithClient(formData, { auth: { signInWithPassword, signOut }, from })).rejects.toMatchObject({
+      digest: expect.stringContaining("/login?error=disabled"),
+    });
+    expect(signOut).toHaveBeenCalled();
+  });
 });
 
 describe("getCurrentSession", () => {

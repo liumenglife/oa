@@ -1,13 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   addDepartment,
+  addPosition,
   createAdminManagedUser,
+  createCustomRole,
+  deleteDepartment,
   getAdminDashboardData,
+  resetAdminUserPassword,
+  updateAdminUserProfile,
+  updateDepartment,
   updateProfileDepartment,
   updateProfileRole,
   updateRolePermissions,
   validateUserAssignment,
-type AdminSupabaseClient,
+  type AdminSupabaseClient,
 } from "@/lib/admin";
 
 function createQuery(data: unknown, error: unknown = null) {
@@ -73,7 +79,10 @@ describe("getAdminDashboardData", () => {
 
     const result = await getAdminDashboardData(createClient(tables));
 
-    expect(result.departments).toEqual([{ id: "dept-1", name: "综合管理部", parentId: null, managerId: "profile-2" }]);
+    expect(result.departments).toEqual([
+      { id: "dept-1", name: "综合管理部", orgType: "department", parentId: null, managerId: "profile-2", sortOrder: 0 },
+    ]);
+    expect(result.positions).toEqual([]);
     expect(result.profiles[0]).toMatchObject({ id: "profile-1", roleKeys: ["employee"] });
     expect(result.roles[0]).toMatchObject({ key: "employee", permissionIds: ["perm-1"] });
     expect(result.permissions[0]).toMatchObject({ key: "document:create" });
@@ -273,5 +282,85 @@ describe("admin mutations", () => {
     const result = await validateUserAssignment(createClient({ profiles, departments, roles }), { profileId: "profile-1", departmentId: "missing-dept", roleId: "role-1" });
 
     expect(result).toEqual({ ok: false, error: "部门不存在" });
+  });
+
+  it("updates and deletes departments through transactional admin RPCs", async () => {
+    const client = createRpcClient({});
+
+    await expect(
+      updateDepartment(client, {
+        departmentId: "dept-2",
+        name: "研发中心",
+        orgType: "department",
+        parentId: "dept-1",
+        managerId: "profile-2",
+        sortOrder: 1,
+      }),
+    ).resolves.toEqual({ ok: true, departmentId: "dept-2" });
+
+    expect(client.rpc).toHaveBeenCalledWith("admin_update_department", {
+      target_department_id: "dept-2",
+      new_name: "研发中心",
+      new_org_type: "department",
+      new_parent_id: "dept-1",
+      new_manager_id: "profile-2",
+      new_sort_order: 1,
+    });
+
+    await expect(deleteDepartment(client, "dept-2")).resolves.toEqual({ ok: true, departmentId: "dept-2" });
+    expect(client.rpc).toHaveBeenCalledWith("admin_delete_department", { target_department_id: "dept-2" });
+  });
+
+  it("adds org positions, creates custom roles, updates full user profile and resets passwords", async () => {
+    const orgPositions = createQuery({ id: "pos-1" });
+    await expect(
+      addPosition(createClient({ org_positions: orgPositions }), {
+        name: " 研发总监 ",
+        departmentId: "dept-1",
+        description: "负责研发中心审批",
+      }),
+    ).resolves.toEqual({ ok: true, positionId: "pos-1" });
+
+    const rpcClient = createRpcClient({ data: "role-finance" });
+    await expect(createCustomRole(rpcClient, { key: "Finance", name: "财务审核", description: "财务角色线" })).resolves.toEqual({
+      ok: true,
+      roleId: "role-finance",
+    });
+    expect(rpcClient.rpc).toHaveBeenCalledWith("admin_create_role", {
+      role_key: "finance",
+      role_name: "财务审核",
+      role_description: "财务角色线",
+    });
+
+    await expect(
+      updateAdminUserProfile(rpcClient, {
+        profileId: "profile-1",
+        name: "张三",
+        departmentId: "dept-1",
+        directManagerId: "profile-2",
+        status: "disabled",
+        roleId: "role-1",
+        positionIds: ["pos-1", "pos-1"],
+      }),
+    ).resolves.toEqual({ ok: true, profileId: "profile-1" });
+    expect(rpcClient.rpc).toHaveBeenCalledWith("admin_update_user_profile", {
+      target_profile_id: "profile-1",
+      new_name: "张三",
+      new_department_id: "dept-1",
+      new_direct_manager_id: "profile-2",
+      new_status: "disabled",
+      new_role_id: "role-1",
+      new_position_ids: ["pos-1"],
+    });
+
+    const updateUserById = vi.fn(async () => ({ data: {}, error: null }));
+    const authClient = {
+      auth: { admin: { createUser: vi.fn(), deleteUser: vi.fn(), updateUserById } },
+    };
+    const profiles = createQuery({ user_id: "auth-u1" });
+    await expect(
+      resetAdminUserPassword(authClient, createClient({ profiles }), { profileId: "profile-1", newPassword: "new-password-1" }),
+    ).resolves.toEqual({ ok: true, profileId: "profile-1" });
+    expect(updateUserById).toHaveBeenCalledWith("auth-u1", { password: "new-password-1" });
   });
 });

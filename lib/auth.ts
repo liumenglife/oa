@@ -27,6 +27,7 @@ type ProfileWithRoles = {
   id: string;
   name: string;
   email: string;
+  status?: "active" | "disabled";
   profile_roles?: ProfileRoleRow[] | null;
 };
 
@@ -51,14 +52,29 @@ function roleKeyFromProfileRole(row: ProfileRoleRow) {
 }
 
 function firstAppRole(profileRoles: ProfileRoleRow[] | null | undefined): Role | null {
-  for (const row of profileRoles ?? []) {
-    const role = mapProfileRoleToAppRole(roleKeyFromProfileRole(row));
-    if (role) {
-      return role;
+  const keys = (profileRoles ?? [])
+    .map(roleKeyFromProfileRole)
+    .filter((key): key is string => typeof key === "string" && key.trim().length > 0);
+
+  if (keys.length === 0) {
+    return null;
+  }
+
+  if (keys.includes("admin")) {
+    return "admin";
+  }
+  if (keys.includes("department_manager") || keys.includes("manager")) {
+    return "manager";
+  }
+
+  for (const key of keys) {
+    const mapped = mapProfileRoleToAppRole(key);
+    if (mapped) {
+      return mapped;
     }
   }
 
-  return null;
+  return "employee";
 }
 
 function logProfileLookupFailure(details: Record<string, string>) {
@@ -105,6 +121,14 @@ export async function resolveSessionFromSupabaseUser(
     return { user: null };
   }
 
+  if (profile.status === "disabled") {
+    logProfileLookupFailure({
+      reason: "account_disabled",
+      userId: user.id,
+    });
+    return { user: null };
+  }
+
   if (!role) {
     logProfileLookupFailure({
       reason: "missing_role",
@@ -142,7 +166,7 @@ const loadCurrentSession = cache(async (): Promise<AppSession> => {
   const session = await resolveSessionFromSupabaseUser(user, async (userId) => {
     const { data, error } = await supabase
       .from("profiles")
-      .select("id,name,email,profile_roles(roles(key))")
+      .select("id,name,email,status,profile_roles(roles(key))")
       .eq("user_id", userId)
       .maybeSingle();
 

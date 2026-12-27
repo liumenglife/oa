@@ -33,7 +33,7 @@ const mockedDashboard = vi.mocked(getAdminDashboardData);
 beforeEach(() => {
   vi.clearAllMocks();
   mockedCreateClient.mockResolvedValue({} as Awaited<ReturnType<typeof createSupabaseServerClient>>);
-  mockedDashboard.mockResolvedValue({ departments: [], profiles: [], roles: [], permissions: [] });
+  mockedDashboard.mockResolvedValue({ departments: [], positions: [], profiles: [], roles: [], permissions: [] });
 });
 
 describe("loadAdminPageData", () => {
@@ -56,7 +56,7 @@ describe("loadAdminPageData", () => {
 
     await expect(loadAdminPageData()).resolves.toEqual({
       session: { user: { id: "admin-1", name: "管理员", email: "admin@example.com", role: "admin" } },
-      data: { departments: [], profiles: [], roles: [], permissions: [] },
+      data: { departments: [], positions: [], profiles: [], roles: [], permissions: [] },
     });
     expect(mockedDashboard).toHaveBeenCalledWith({});
   });

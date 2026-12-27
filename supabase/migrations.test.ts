@@ -345,4 +345,20 @@ describe("supabase migrations", () => {
     expect(sql).toContain("create policy \"authenticated append own audit logs\"");
     expect(sql).toContain("actor_id = public.current_profile_id() or public.current_user_is_admin()");
   });
+
+  it("ships configurable org tree, positions, direct manager and custom role RPCs in 0015 migration", async () => {
+    const sql = await readFile(new URL("./migrations/20260517_0015_org_tree_and_positions.sql", import.meta.url), "utf8");
+
+    expect(sql).toContain("add column if not exists org_type");
+    expect(sql).toContain("add column if not exists direct_manager_id");
+    expect(sql).toContain("create table if not exists public.org_positions");
+    expect(sql).toContain("create table if not exists public.profile_positions");
+    expect(sql).toContain("with recursive descendants as");
+    expect(sql).toContain("admin_update_department");
+    expect(sql).toContain("admin_delete_department");
+    expect(sql).toContain("admin_update_user_profile");
+    expect(sql).toContain("admin_create_role");
+    expect(sql).toContain("get_org_directory");
+    expect(sql).toContain("不能停用当前登录的管理员账号");
+  });
 });
