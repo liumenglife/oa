@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { PasswordInput } from "@/components/password-input";
 import type { AdminDepartment, AdminPosition, AdminProfile, AdminRole } from "@/lib/admin";
 import { buildOrgTree, flattenOrgTree } from "@/lib/org-tree";
 
@@ -77,11 +78,23 @@ export function AdminUsersManager({
           </label>
           <label>
             登录邮箱
-            <input name="email" type="email" placeholder="例如：zhangsan@example.com" required />
+            <input
+              name="email"
+              type="email"
+              placeholder="例如：zhangsan@example.com"
+              autoComplete="off"
+              required
+            />
           </label>
           <label>
             初始密码
-            <input name="password" type="password" placeholder="至少 6 位" minLength={6} required />
+            <PasswordInput
+              name="password"
+              placeholder="至少 6 位"
+              minLength={6}
+              autoComplete="new-password"
+              required
+            />
           </label>
           <label>
             所属组织
@@ -311,11 +324,11 @@ export function AdminUsersManager({
                   {isResetting ? (
                     <form action={actions.resetUserPassword} className="inline-admin-form user-edit-drawer">
                       <input type="hidden" name="profileId" value={profile.id} />
-                      <input
+                      <PasswordInput
                         name="newPassword"
-                        type="password"
                         minLength={6}
                         placeholder="输入新密码（至少 6 位）"
+                        autoComplete="new-password"
                         required
                       />
                       <button type="submit">确认重置密码</button>
