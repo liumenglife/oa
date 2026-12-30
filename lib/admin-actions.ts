@@ -8,6 +8,7 @@ import {
   addPosition,
   createAdminManagedUser,
   createCustomRole,
+  deleteCustomRole,
   deleteDepartment,
   deletePosition,
   resetAdminUserPassword,
@@ -374,6 +375,27 @@ export async function createRoleAction(formData: FormData): Promise<AdminMutatio
     });
     revalidatePath("/admin/roles");
     revalidatePath("/admin/users");
+  }
+  return result;
+}
+
+export async function deleteRoleAction(formData: FormData): Promise<AdminMutationResult> {
+  const check = await requireAdminPermission("admin:manage_roles");
+  if (!check.ok) {
+    return check.denied;
+  }
+
+  const roleId = formValue(formData, "roleId");
+  if (!roleId) {
+    return { ok: false, error: "角色不能为空" };
+  }
+
+  const client = await createSupabaseServerClient();
+  const result = await deleteCustomRole(client, roleId);
+  if (result.ok) {
+    revalidatePath("/admin/roles");
+    revalidatePath("/admin/users");
+    revalidatePath("/admin/workflows");
   }
   return result;
 }

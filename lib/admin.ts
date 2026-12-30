@@ -556,6 +556,30 @@ export async function createCustomRole(
   return { ok: true, roleId: typeof result.data === "string" ? result.data : undefined };
 }
 
+export async function deleteCustomRole(
+  client: AdminSupabaseClient,
+  roleId: string,
+): Promise<AdminMutationResult> {
+  const targetRoleId = roleId.trim();
+  if (!targetRoleId) {
+    return { ok: false, error: "角色不能为空" };
+  }
+
+  const result = await client.rpc?.("admin_delete_role", {
+    target_role_id: targetRoleId,
+  });
+
+  if (!result) {
+    return { ok: false, error: "数据库操作失败" };
+  }
+
+  if (result.error) {
+    return { ok: false, error: errorMessage(result.error) };
+  }
+
+  return { ok: true, roleId: targetRoleId };
+}
+
 export async function updateProfileDepartment(client: AdminSupabaseClient, profileId: string, departmentId: string): Promise<AdminMutationResult> {
   const { error } = (await adminQuery(client.from("profiles")).update({ department_id: departmentId || null }).eq("id", profileId)) as { error: unknown };
   return error ? { ok: false, error: errorMessage(error) } : { ok: true };
