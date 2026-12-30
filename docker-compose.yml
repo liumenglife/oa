@@ -1,6 +1,7 @@
 services:
   app:
     container_name: oa-app
+    restart: unless-stopped
     build: .
     working_dir: /workspace
     # 默认以预编译生产模式运行，消除 Webpack 跨外置盘轮询与按需编译导致的卡顿和内存暴涨
