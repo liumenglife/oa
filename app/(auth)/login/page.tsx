@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/password-input";
 import { loginAction } from "@/lib/auth-actions";
 import { loginErrors } from "./login-errors";
 
@@ -24,7 +25,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </label>
           <label>
             密码
-            <input type="password" name="password" placeholder="请输入密码" autoComplete="current-password" required />
+            <PasswordInput
+              name="password"
+              placeholder="请输入密码"
+              autoComplete="current-password"
+              required
+            />
           </label>
           <button type="submit">登录</button>
         </form>

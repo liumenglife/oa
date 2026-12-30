@@ -4605,3 +4605,67 @@ textarea {
     print-color-adjust: exact;
   }
 }
+
+/* ==========================================================================
+   密码明密文眼睛切换控件
+   ========================================================================== */
+
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.inline-admin-form .password-input-wrap {
+  flex: 1 1 220px;
+  min-width: 180px;
+}
+
+.password-input-wrap .password-input-field {
+  width: 100%;
+  padding-right: 2.5rem;
+}
+
+.password-input-field::-ms-reveal,
+.password-input-field::-ms-clear {
+  display: none;
+}
+
+.password-input-wrap .password-toggle-btn,
+.login-form .password-input-wrap .password-toggle-btn,
+.inline-admin-form .password-input-wrap .password-toggle-btn,
+.org-edit-grid .password-input-wrap .password-toggle-btn {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+  cursor: pointer;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.password-input-wrap .password-toggle-btn:hover,
+.login-form .password-input-wrap .password-toggle-btn:hover,
+.inline-admin-form .password-input-wrap .password-toggle-btn:hover,
+.org-edit-grid .password-input-wrap .password-toggle-btn:hover {
+  background: rgba(24, 24, 27, 0.06);
+  color: var(--foreground);
+}
+
+.password-input-wrap .password-toggle-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
