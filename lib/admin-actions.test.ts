@@ -24,6 +24,7 @@ vi.mock("@/lib/admin", () => ({
   addPosition: vi.fn(),
   createAdminManagedUser: vi.fn(),
   createCustomRole: vi.fn(),
+  deleteCustomRole: vi.fn(),
   deleteDepartment: vi.fn(),
   deletePosition: vi.fn(),
   resetAdminUserPassword: vi.fn(),
@@ -44,6 +45,7 @@ import {
   addPosition,
   createAdminManagedUser,
   createCustomRole,
+  deleteCustomRole,
   deleteDepartment,
   resetAdminUserPassword,
   updateAdminUserProfile,
@@ -62,6 +64,7 @@ import {
   createPositionAction,
   createRoleAction,
   deleteDepartmentAction,
+  deleteRoleAction,
   resetAdminUserPasswordAction,
   updateAdminUserProfileAction,
   updateDepartmentAction,
@@ -77,6 +80,7 @@ const mockedAddDepartment = vi.mocked(addDepartment);
 const mockedAddPosition = vi.mocked(addPosition);
 const mockedCreateAdminManagedUser = vi.mocked(createAdminManagedUser);
 const mockedCreateCustomRole = vi.mocked(createCustomRole);
+const mockedDeleteCustomRole = vi.mocked(deleteCustomRole);
 const mockedDeleteDepartment = vi.mocked(deleteDepartment);
 const mockedResetAdminUserPassword = vi.mocked(resetAdminUserPassword);
 const mockedUpdateAdminUserProfile = vi.mocked(updateAdminUserProfile);
@@ -267,5 +271,13 @@ describe("admin actions", () => {
       ok: true,
       roleId: "role-fin",
     });
+
+    mockedDeleteCustomRole.mockResolvedValue({ ok: true, roleId: "role-fin" });
+    await expect(deleteRoleAction(formData({ roleId: "role-fin" }))).resolves.toEqual({
+      ok: true,
+      roleId: "role-fin",
+    });
+    expect(mockedDeleteCustomRole).toHaveBeenCalledWith({}, "role-fin");
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/roles");
   });
 });

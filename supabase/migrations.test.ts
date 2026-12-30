@@ -532,4 +532,16 @@ describe("supabase migrations", () => {
     expect(sql).toContain("set name = '李明'");
     expect(sql).toContain("set name = '张伟'");
   });
+
+  it("ships safe admin_delete_role RPC in 0027 migration", async () => {
+    const sql = await readFile(
+      new URL("./migrations/20260529_0027_delete_custom_role_rpc.sql", import.meta.url),
+      "utf8",
+    );
+
+    expect(sql).toContain("create or replace function public.admin_delete_role");
+    expect(sql).toContain("current_user_has_permission('admin:manage_roles')");
+    expect(sql).toContain("系统内置角色不可删除");
+    expect(sql).toContain("admin.role_deleted");
+  });
 });

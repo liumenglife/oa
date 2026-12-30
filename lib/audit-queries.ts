@@ -58,6 +58,7 @@ export const auditActionMeta: Record<
   "admin.user_updated": { label: "更新用户档案", category: "admin" },
   "admin.user_password_reset": { label: "重置用户密码", category: "admin" },
   "admin.role_created": { label: "新建业务角色线", category: "admin" },
+  "admin.role_deleted": { label: "删除业务角色线", category: "admin" },
   "admin.role_permissions_updated": { label: "更新角色权限矩阵", category: "admin" },
   "admin.workflow_toggled": { label: "启停流程模板", category: "admin" },
   "seal.created": { label: "生成电子印章", category: "admin" },
